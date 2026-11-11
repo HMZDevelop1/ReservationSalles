@@ -1,3 +1,5 @@
+using SQLite;
+
 namespace ReservationSalles.Models;
 
 /// <summary>
@@ -6,8 +8,9 @@ namespace ReservationSalles.Models;
 public class Reservation
 {
     /// <summary>
-    /// Identifiant unique de la réservation
+    /// Identifiant unique de la réservation (attribué par la base)
     /// </summary>
+    [PrimaryKey, AutoIncrement]
     public int Id { get; set; }
 
     /// <summary>
