@@ -30,7 +30,7 @@ public class Salle
     public string TexteDisponibilite => EstDisponible ? "Disponible" : "Occupée";
 
     [Ignore]
-    public Color CouleurDisponibilite => EstDisponible ? Colors.Green : Colors.Red;
+    public Color CouleurDisponibilite => EstDisponible ? Color.FromArgb("#00C853") : Color.FromArgb("#FF1744");
 
     [Ignore]
     public string TexteCapacite => $"{Capacite} personnes";

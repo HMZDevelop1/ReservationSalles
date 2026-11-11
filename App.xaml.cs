@@ -7,7 +7,7 @@ namespace ReservationSalles
         public App()
         {
             InitializeComponent();
-            UserAppTheme = AppTheme.Dark;
+            UserAppTheme = AppTheme.Light;
         }
 
         protected override Window CreateWindow(IActivationState? activationState)
