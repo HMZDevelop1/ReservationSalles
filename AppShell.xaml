@@ -17,4 +17,8 @@
     <ShellContent Title="Liste des salles"
                   Route="ListeSallesPage"
                   ContentTemplate="{DataTemplate pages:ListeSallesPage}" />
+
+    <ShellContent Title="Mes réservations"
+                  Route="MesReservationsPage"
+                  ContentTemplate="{DataTemplate pages:MesReservationsPage}" />
 </Shell>

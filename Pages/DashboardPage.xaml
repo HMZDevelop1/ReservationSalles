@@ -41,6 +41,8 @@
                    TextColor="{StaticResource CouleurTexte}" />
             <Button Text="Voir la liste des salles" Style="{StaticResource BoutonPrincipal}"
                     Clicked="OnListeClicked" />
+            <Button Text="Mes réservations" Style="{StaticResource BoutonSecondaire}"
+                    Clicked="OnReservationsClicked" />
         </VerticalStackLayout>
     </ScrollView>
 </ContentPage>

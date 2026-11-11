@@ -1,4 +1,4 @@
-using ReservationSalles.Data;
+using ReservationSalles.Services;
 
 namespace ReservationSalles.ViewModels;
 
@@ -8,7 +8,7 @@ namespace ReservationSalles.ViewModels;
 /// </summary>
 public class DashboardViewModel : ViewModelBase
 {
-    private readonly CarnetSalles _carnetSalles;
+    private readonly BaseSalles _baseSalles;
     private int _nombreTotalSalles;
     private int _nombreSallesDisponibles;
     private int _nombreReservations;
@@ -41,28 +41,24 @@ public class DashboardViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// Constructeur qui injecte le service CarnetSalles
+    /// Constructeur qui injecte le service d'accès à la base
     /// </summary>
-    /// <param name="carnetSalles">Service de gestion des salles et réservations</param>
-    public DashboardViewModel(CarnetSalles carnetSalles)
+    /// <param name="baseSalles">Service d'accès à la base SQLite</param>
+    public DashboardViewModel(BaseSalles baseSalles)
     {
-        _carnetSalles = carnetSalles ?? throw new ArgumentNullException(nameof(carnetSalles));
-
-        // S'abonner aux changements de collections
-        _carnetSalles.Salles.CollectionChanged += (s, e) => ActualiserStatistiques();
-        _carnetSalles.Reservations.CollectionChanged += (s, e) => ActualiserStatistiques();
-
-        // Initialiser les statistiques
-        ActualiserStatistiques();
+        _baseSalles = baseSalles ?? throw new ArgumentNullException(nameof(baseSalles));
     }
 
     /// <summary>
-    /// Actualise toutes les statistiques affichées
+    /// Relit la base et actualise toutes les statistiques affichées
+    /// (appelé à chaque affichage de la page)
     /// </summary>
-    public void ActualiserStatistiques()
+    public async Task ActualiserStatistiquesAsync()
     {
-        NombreTotalSalles = _carnetSalles.Salles.Count;
-        NombreSallesDisponibles = _carnetSalles.Salles.Count(s => s.EstDisponible);
-        NombreReservations = _carnetSalles.Reservations.Count;
+        var salles = await _baseSalles.ObtenirSallesAsync();
+
+        NombreTotalSalles = salles.Count;
+        NombreSallesDisponibles = salles.Count(s => s.EstDisponible);
+        NombreReservations = await _baseSalles.CompterReservationsAsync();
     }
 }

@@ -12,11 +12,28 @@ public partial class ReservationPage : ContentPage
         _viewModel = viewModel;
         BindingContext = viewModel;
 
-        // Liste écrite directement ici : aucune liaison nécessaire
-        pickerHoraire.ItemsSource = new List<string>
+        // Le Picker n'affiche que les plages encore libres (liste tenue à jour par le ViewModel)
+        pickerHoraire.ItemsSource = _viewModel.PlagesDisponibles;
+
+        // Quand la liste est recalculée, on remet la plage choisie (utile en modification)
+        _viewModel.PlagesDisponibles.CollectionChanged += (_, _) =>
         {
-            "08:00-09:00", "09:00-10:00", "10:00-11:00", "11:00-12:00", "12:00-13:00",
-            "13:00-14:00", "14:00-15:00", "15:00-16:00", "16:00-17:00", "17:00-18:00"
+            if (!string.IsNullOrEmpty(_viewModel.PlageHoraire)
+                && _viewModel.PlagesDisponibles.Contains(_viewModel.PlageHoraire))
+            {
+                pickerHoraire.SelectedItem = _viewModel.PlageHoraire;
+            }
+        };
+
+        _viewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ReservationViewModel.PlageHoraire)
+                && pickerHoraire.SelectedItem as string != _viewModel.PlageHoraire)
+            {
+                pickerHoraire.SelectedItem = string.IsNullOrEmpty(_viewModel.PlageHoraire)
+                    ? null
+                    : _viewModel.PlageHoraire;
+            }
         };
     }
 

@@ -1,4 +1,3 @@
-using ReservationSalles.Data;
 using ReservationSalles.Models;
 
 namespace ReservationSalles.ViewModels;
@@ -10,7 +9,6 @@ namespace ReservationSalles.ViewModels;
 [QueryProperty(nameof(Salle), "Salle")]
 public class DetailSalleViewModel : ViewModelBase
 {
-    private readonly CarnetSalles _carnetSalles;
     private Salle? _salle;
 
     public Salle? Salle
@@ -42,10 +40,8 @@ public class DetailSalleViewModel : ViewModelBase
 
     public RelaisCommande ReserverCommand { get; }
 
-    public DetailSalleViewModel(CarnetSalles carnetSalles)
+    public DetailSalleViewModel()
     {
-        _carnetSalles = carnetSalles ?? throw new ArgumentNullException(nameof(carnetSalles));
-
         ReserverCommand = new RelaisCommande(
             execute: _ => ExecuterReserver(),
             canExecute: _ => Salle is not null

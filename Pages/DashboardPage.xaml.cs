@@ -11,8 +11,24 @@ public partial class DashboardPage : ContentPage
         BindingContext = viewModel;
     }
 
+    // À chaque affichage : on relit la base pour actualiser les chiffres
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+
+        if (BindingContext is DashboardViewModel viewModel)
+        {
+            await viewModel.ActualiserStatistiquesAsync();
+        }
+    }
+
     private async void OnListeClicked(object sender, EventArgs e)
     {
         await Shell.Current.GoToAsync("//ListeSallesPage");
+    }
+
+    private async void OnReservationsClicked(object sender, EventArgs e)
+    {
+        await Shell.Current.GoToAsync("//MesReservationsPage");
     }
 }

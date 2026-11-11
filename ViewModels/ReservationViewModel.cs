@@ -1,6 +1,6 @@
-using System.Collections.ObjectModel;
-using ReservationSalles.Data;
 using ReservationSalles.Models;
+using ReservationSalles.Services;
+using System.Collections.ObjectModel;
 
 namespace ReservationSalles.ViewModels;
 
@@ -10,9 +10,14 @@ namespace ReservationSalles.ViewModels;
 /// </summary>
 [QueryProperty(nameof(SalleId), "SalleId")]
 [QueryProperty(nameof(NomSalle), "NomSalle")]
+[QueryProperty(nameof(ReservationId), "ReservationId")]
 public class ReservationViewModel : ViewModelBase
 {
-    private readonly CarnetSalles _carnetSalles;
+    private readonly BaseSalles _baseSalles;
+    private Reservation? _reservationEnCours;
+    private int _reservationId;
+    private string _titrePage = "Réserver une salle";
+    private string _texteBouton = "Confirmer la réservation";
     private int _salleId;
     private string _nomSalle = string.Empty;
     private string _nomUtilisateur = string.Empty;
@@ -20,12 +25,43 @@ public class ReservationViewModel : ViewModelBase
     private string _plageHoraire = string.Empty;
     private string _messageErreur = string.Empty;
 
-    private static int _prochainIdReservation = 2;
+    /// <summary>
+    /// Identifiant de la réservation à modifier (0 = nouvelle réservation)
+    /// </summary>
+    public int ReservationId
+    {
+        get => _reservationId;
+        set
+        {
+            if (SetProperty(ref _reservationId, value) && value > 0)
+            {
+                _ = ChargerReservationAsync(value);
+            }
+        }
+    }
+
+    public string TitrePage
+    {
+        get => _titrePage;
+        private set => SetProperty(ref _titrePage, value);
+    }
+
+    public string TexteBouton
+    {
+        get => _texteBouton;
+        private set => SetProperty(ref _texteBouton, value);
+    }
 
     public int SalleId
     {
         get => _salleId;
-        set => SetProperty(ref _salleId, value);
+        set
+        {
+            if (SetProperty(ref _salleId, value))
+            {
+                _ = ActualiserPlagesAsync();
+            }
+        }
     }
 
     public string NomSalle
@@ -43,7 +79,13 @@ public class ReservationViewModel : ViewModelBase
     public DateTime DateReservation
     {
         get => _dateReservation;
-        set => SetProperty(ref _dateReservation, value);
+        set
+        {
+            if (SetProperty(ref _dateReservation, value))
+            {
+                _ = ActualiserPlagesAsync();
+            }
+        }
     }
 
     public string PlageHoraire
@@ -55,10 +97,21 @@ public class ReservationViewModel : ViewModelBase
     public string MessageErreur
     {
         get => _messageErreur;
-        set => SetProperty(ref _messageErreur, value ?? string.Empty);
+        set
+        {
+            if (SetProperty(ref _messageErreur, value ?? string.Empty))
+            {
+                OnPropertyChanged(nameof(AfficherErreur));
+            }
+        }
     }
 
-    public List<string> PlagesHoraires { get; } = new()
+    /// <summary>
+    /// Vrai quand il y a un message d'erreur à afficher
+    /// </summary>
+    public bool AfficherErreur => !string.IsNullOrEmpty(MessageErreur);
+
+    private static readonly string[] ToutesLesPlages =
     {
         "08:00-09:00",
         "09:00-10:00",
@@ -72,19 +125,112 @@ public class ReservationViewModel : ViewModelBase
         "17:00-18:00"
     };
 
-    public RelaisCommande ConfirmerCommand { get; }
+    private int _versionActualisation;
+    private bool _aucunePlageDisponible;
 
-    public ReservationViewModel(CarnetSalles carnetSalles)
+    /// <summary>
+    /// Plages horaires encore libres pour la salle et la date choisies
+    /// </summary>
+    public ObservableCollection<string> PlagesDisponibles { get; } = new();
+
+    /// <summary>
+    /// Vrai quand toutes les plages de la journée sont déjà réservées
+    /// </summary>
+    public bool AucunePlageDisponible
     {
-        _carnetSalles = carnetSalles ?? throw new ArgumentNullException(nameof(carnetSalles));
+        get => _aucunePlageDisponible;
+        private set => SetProperty(ref _aucunePlageDisponible, value);
+    }
 
-        ConfirmerCommand = new RelaisCommande(
-            execute: _ => ExecuterConfirmer(),
+    /// <summary>
+    /// Recalcule la liste des plages libres (salle + date) en retirant celles déjà réservées
+    /// </summary>
+    private async Task ActualiserPlagesAsync()
+    {
+        if (SalleId <= 0)
+            return;
+
+        int version = ++_versionActualisation;
+
+        try
+        {
+            var reservees = await _baseSalles.ObtenirPlagesReserveesAsync(
+                SalleId, DateReservation, _reservationEnCours?.Id);
+
+            // Une actualisation plus récente a démarré : on ignore ce résultat
+            if (version != _versionActualisation)
+                return;
+
+            var libres = ToutesLesPlages.Where(p => !reservees.Contains(p)).ToList();
+
+            PlagesDisponibles.Clear();
+            foreach (var plage in libres)
+            {
+                PlagesDisponibles.Add(plage);
+            }
+
+            AucunePlageDisponible = libres.Count == 0;
+
+            // Si la plage choisie vient d'être prise, on la désélectionne
+            if (!string.IsNullOrEmpty(PlageHoraire) && !libres.Contains(PlageHoraire))
+            {
+                PlageHoraire = string.Empty;
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageErreur = $"Erreur lors du chargement des plages horaires: {ex.Message}";
+        }
+    }
+
+    public RelaisCommandeAsync ConfirmerCommand { get; }
+
+    public ReservationViewModel(BaseSalles baseSalles)
+    {
+        _baseSalles = baseSalles ?? throw new ArgumentNullException(nameof(baseSalles));
+
+        ConfirmerCommand = new RelaisCommandeAsync(
+            executeAsync: _ => ExecuterConfirmerAsync(),
             canExecute: _ => !string.IsNullOrWhiteSpace(NomUtilisateur)
         );
     }
 
-    private async void ExecuterConfirmer()
+    /// <summary>
+    /// Charge une réservation existante dans le formulaire (mode modification)
+    /// </summary>
+    private async Task ChargerReservationAsync(int id)
+    {
+        try
+        {
+            var reservation = await _baseSalles.ObtenirReservationAsync(id);
+            if (reservation is null)
+            {
+                MessageErreur = "Cette réservation n'existe plus.";
+                return;
+            }
+
+            var salle = await _baseSalles.ObtenirSalleAsync(reservation.SalleId);
+
+            _reservationEnCours = reservation;
+            SalleId = reservation.SalleId;
+            NomSalle = salle?.Nom ?? string.Empty;
+            NomUtilisateur = reservation.NomUtilisateur;
+            DateReservation = reservation.DateReservation;
+            PlageHoraire = reservation.PlageHoraire;
+
+            TitrePage = "Modifier la réservation";
+            TexteBouton = "Enregistrer les modifications";
+
+            // La plage de cette réservation reste choisissable (elle est ignorée dans le calcul)
+            await ActualiserPlagesAsync();
+        }
+        catch (Exception ex)
+        {
+            MessageErreur = $"Erreur lors du chargement de la réservation: {ex.Message}";
+        }
+    }
+
+    private async Task ExecuterConfirmerAsync()
     {
         MessageErreur = string.Empty;
 
@@ -108,27 +254,70 @@ public class ReservationViewModel : ViewModelBase
 
         try
         {
-            var reservation = new Reservation
+            var enModification = _reservationEnCours is not null;
+
+            // Une nouvelle réservation exige une salle existante et disponible
+            if (!enModification)
             {
-                Id = _prochainIdReservation++,
-                SalleId = SalleId,
-                NomUtilisateur = NomUtilisateur,
-                DateReservation = DateReservation,
-                PlageHoraire = PlageHoraire
-            };
+                var salle = await _baseSalles.ObtenirSalleAsync(SalleId);
 
-            _carnetSalles.Reservations.Add(reservation);
+                if (salle is null)
+                {
+                    MessageErreur = "Cette salle n'existe pas.";
+                    return;
+                }
 
-            await Application.Current!.MainPage!.DisplayAlert(
-                "Succès",
-                $"Réservation confirmée pour {NomSalle} le {DateReservation:dd/MM/yyyy} de {PlageHoraire}.",
-                "OK");
+                if (!salle.EstDisponible)
+                {
+                    MessageErreur = "Cette salle est occupée et ne peut pas être réservée.";
+                    return;
+                }
+            }
+
+            // En modification, on ignore la réservation elle-même dans la vérification
+            if (await _baseSalles.PlageDejaReserveeAsync(
+                    SalleId, DateReservation, PlageHoraire, _reservationEnCours?.Id))
+            {
+                MessageErreur = "Cette plage horaire est déjà réservée pour cette salle.";
+                return;
+            }
+
+            if (_reservationEnCours is not null)
+            {
+                _reservationEnCours.NomUtilisateur = NomUtilisateur;
+                _reservationEnCours.DateReservation = DateReservation;
+                _reservationEnCours.PlageHoraire = PlageHoraire;
+
+                await _baseSalles.ModifierReservationAsync(_reservationEnCours);
+
+                await Application.Current!.MainPage!.DisplayAlert(
+                    "Succès",
+                    $"Réservation modifiée pour {NomSalle} le {DateReservation:dd/MM/yyyy} de {PlageHoraire}.",
+                    "OK");
+            }
+            else
+            {
+                var reservation = new Reservation
+                {
+                    SalleId = SalleId,
+                    NomUtilisateur = NomUtilisateur,
+                    DateReservation = DateReservation,
+                    PlageHoraire = PlageHoraire
+                };
+
+                await _baseSalles.AjouterReservationAsync(reservation);
+
+                await Application.Current!.MainPage!.DisplayAlert(
+                    "Succès",
+                    $"Réservation confirmée pour {NomSalle} le {DateReservation:dd/MM/yyyy} de {PlageHoraire}.",
+                    "OK");
+            }
 
             await Shell.Current.GoToAsync("..");
         }
         catch (Exception ex)
         {
-            MessageErreur = $"Erreur lors de la création de la réservation: {ex.Message}";
+            MessageErreur = $"Erreur lors de l'enregistrement de la réservation: {ex.Message}";
         }
     }
 

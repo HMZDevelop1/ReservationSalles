@@ -9,7 +9,7 @@
     <ScrollView>
         <VerticalStackLayout Padding="20" Spacing="8">
 
-            <Label Text="Réserver une salle" Style="{StaticResource TitrePage}" />
+            <Label Text="{Binding TitrePage}" Style="{StaticResource TitrePage}" />
 
             <Border Style="{StaticResource Carte}">
                 <VerticalStackLayout>
@@ -31,13 +31,18 @@
                     Title="Choisir une plage horaire"
                     SelectedIndexChanged="OnPlageChoisie" />
 
+            <Label Text="Toutes les plages sont déjà réservées pour cette date."
+                   Style="{StaticResource MessageErreur}"
+                   IsVisible="{Binding AucunePlageDisponible}" />
+
             <!-- Confirme que le choix est bien reçu par le ViewModel -->
             <Label Text="{Binding PlageHoraire, StringFormat='Plage choisie : {0}'}"
                    FontSize="14" TextColor="Gray" />
 
-            <Label Text="{Binding MessageErreur}" Style="{StaticResource MessageErreur}" />
+            <Label Text="{Binding MessageErreur}" Style="{StaticResource MessageErreur}"
+                   IsVisible="{Binding AfficherErreur}" />
 
-            <Button Text="Confirmer la réservation" Style="{StaticResource BoutonPrincipal}"
+            <Button Text="{Binding TexteBouton}" Style="{StaticResource BoutonPrincipal}"
                     Margin="0,12,0,0" Command="{Binding ConfirmerCommand}" />
         </VerticalStackLayout>
     </ScrollView>

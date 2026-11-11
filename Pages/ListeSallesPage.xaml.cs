@@ -10,14 +10,15 @@ public partial class ListeSallesPage : ContentPage
         BindingContext = viewModel;
     }
 
-    // Quand on revient sur la liste, on enlève la sélection précédente
-    protected override void OnAppearing()
+    // À chaque affichage : on enlève la sélection précédente et on relit la base
+    protected override async void OnAppearing()
     {
         base.OnAppearing();
 
         if (BindingContext is ListeSallesViewModel viewModel)
         {
             viewModel.SalleSelectionnee = null;
+            await viewModel.ChargerAsync();
         }
     }
 }

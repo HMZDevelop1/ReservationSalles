@@ -1,5 +1,5 @@
-using ReservationSalles.Data;
 using ReservationSalles.Models;
+using ReservationSalles.Services;
 using System.Collections.ObjectModel;
 
 namespace ReservationSalles.ViewModels;
@@ -10,13 +10,13 @@ namespace ReservationSalles.ViewModels;
 /// </summary>
 public class ListeSallesViewModel : ViewModelBase
 {
-    private readonly CarnetSalles _carnetSalles;
+    private readonly BaseSalles _baseSalles;
     private Salle? _salleSelectionnee;
 
     /// <summary>
-    /// Collection de toutes les salles disponibles
+    /// Collection de toutes les salles (remplie depuis la base)
     /// </summary>
-    public ObservableCollection<Salle> Salles => _carnetSalles.Salles;
+    public ObservableCollection<Salle> Salles { get; } = new();
 
     /// <summary>
     /// Salle actuellement sélectionnée par l'utilisateur
@@ -33,18 +33,31 @@ public class ListeSallesViewModel : ViewModelBase
     public RelaisCommande VoirDetailCommand { get; }
 
     /// <summary>
-    /// Constructeur qui injecte le service CarnetSalles
+    /// Constructeur qui injecte le service d'accès à la base
     /// </summary>
-    /// <param name="carnetSalles">Service de gestion des salles et réservations</param>
-    public ListeSallesViewModel(CarnetSalles carnetSalles)
+    /// <param name="baseSalles">Service d'accès à la base SQLite</param>
+    public ListeSallesViewModel(BaseSalles baseSalles)
     {
-        _carnetSalles = carnetSalles ?? throw new ArgumentNullException(nameof(carnetSalles));
+        _baseSalles = baseSalles ?? throw new ArgumentNullException(nameof(baseSalles));
 
-        // Initialiser la commande
         VoirDetailCommand = new RelaisCommande(
             execute: _ => ExecuterVoirDetail(),
             canExecute: _ => SalleSelectionnee is not null
         );
+    }
+
+    /// <summary>
+    /// Charge les salles depuis la base dans la collection affichée
+    /// </summary>
+    public async Task ChargerAsync()
+    {
+        var salles = await _baseSalles.ObtenirSallesAsync();
+
+        Salles.Clear();
+        foreach (var salle in salles)
+        {
+            Salles.Add(salle);
+        }
     }
 
     /// <summary>
@@ -80,7 +93,6 @@ public class ListeSallesViewModel : ViewModelBase
 
         if (propertyName == nameof(SalleSelectionnee))
         {
-            // Rafraîchir l'état de la commande
             VoirDetailCommand.RaiseCanExecuteChanged();
         }
     }

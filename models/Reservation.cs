@@ -32,4 +32,16 @@ public class Reservation
     /// Plage horaire de la réservation (ex: "09:00-10:00")
     /// </summary>
     public string PlageHoraire { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Nom de la salle (rempli à la lecture, non stocké dans la table Reservation)
+    /// </summary>
+    [Ignore]
+    public string NomSalle { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Date de la réservation au format jj/mm/aaaa, pour l'affichage
+    /// </summary>
+    [Ignore]
+    public string TexteDate => DateReservation.ToString("dd/MM/yyyy");
 }
