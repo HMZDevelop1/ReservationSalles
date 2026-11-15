@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using ReservationSalles.Models;
 using SQLite;
 
@@ -14,7 +16,19 @@ public class BaseSalles
     private SQLiteAsyncConnection? _connexion;
     private Task? _initialisation;
 
-    private static string CheminBase => Path.Combine(FileSystem.AppDataDirectory, NomFichier);
+    // Dossier racine du projet (celui qui contient le .csproj), calculé à la compilation.
+    // Ce fichier est dans /Services, donc la racine = dossier parent.
+    private static string RacineProjet([CallerFilePath] string cheminSource = "")
+        => Path.GetDirectoryName(Path.GetDirectoryName(cheminSource))!;
+
+    private static string CheminBase =>
+#if WINDOWS && DEBUG
+        // Développement sous Windows : la base est directement à la racine du projet
+        Path.Combine(RacineProjet(), NomFichier);
+#else
+        // Android / iOS / Release : dossier de données de l'application
+        Path.Combine(FileSystem.AppDataDirectory, NomFichier);
+#endif
 
     /// <summary>
     /// Ouvre la base, crée les tables et ajoute les données de départ au premier lancement
@@ -28,6 +42,7 @@ public class BaseSalles
 
     private async Task InitialiserAsync()
     {
+        Debug.WriteLine($"[ReservationSalles] Base de données utilisée : {CheminBase}");
         var connexion = new SQLiteAsyncConnection(CheminBase);
 
         await connexion.CreateTableAsync<Salle>();

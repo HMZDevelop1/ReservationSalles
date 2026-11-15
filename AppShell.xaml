@@ -4,12 +4,58 @@
        xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
        xmlns:pages="clr-namespace:ReservationSalles.Pages"
        Title="Réservation de salles"
-       FlyoutBehavior="Flyout"
-       BackgroundColor="{StaticResource CouleurPrincipale}"
+       FlyoutBehavior="{OnIdiom Desktop=Locked, Default=Flyout}"
+       FlyoutWidth="250"
+       FlyoutBackgroundColor="#2F2F85"
+       BackgroundColor="#2F2F85"
        Shell.ForegroundColor="White"
        Shell.TitleColor="White">
 
-    <!-- Menu de navigation (menu hamburger) -->
+    <!-- En-tête du menu : logo et nom de l'application -->
+    <Shell.FlyoutHeader>
+        <Grid Padding="20,32,20,24" ColumnDefinitions="Auto,*" ColumnSpacing="12">
+            <Border WidthRequest="40" HeightRequest="40" Padding="0" Stroke="Transparent"
+                    StrokeShape="RoundRectangle 20">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#25C1D6" Offset="0.0" />
+                        <GradientStop Color="#A855F7" Offset="1.0" />
+                    </LinearGradientBrush>
+                </Border.Background>
+            </Border>
+            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                <Label Text="Réservation de salles" TextColor="White" FontSize="15" FontAttributes="Bold" />
+                <Label Text="Gestion des salles" TextColor="#C9CAF0" FontSize="11" />
+            </VerticalStackLayout>
+        </Grid>
+    </Shell.FlyoutHeader>
+
+    <!-- Apparence de chaque entrée du menu (l'entrée active est surlignée) -->
+    <Shell.ItemTemplate>
+        <DataTemplate>
+            <Border HeightRequest="46" Margin="12,2" Padding="16,0" Stroke="Transparent"
+                    StrokeShape="RoundRectangle 12" BackgroundColor="Transparent">
+                <VisualStateManager.VisualStateGroups>
+                    <VisualStateGroupList>
+                        <VisualStateGroup x:Name="CommonStates">
+                            <VisualState x:Name="Normal">
+                                <VisualState.Setters>
+                                    <Setter Property="BackgroundColor" Value="Transparent" />
+                                </VisualState.Setters>
+                            </VisualState>
+                            <VisualState x:Name="Selected">
+                                <VisualState.Setters>
+                                    <Setter Property="BackgroundColor" Value="#4A4DA8" />
+                                </VisualState.Setters>
+                            </VisualState>
+                        </VisualStateGroup>
+                    </VisualStateGroupList>
+                </VisualStateManager.VisualStateGroups>
+                <Label Text="{Binding Title}" TextColor="White" FontSize="14" VerticalOptions="Center" />
+            </Border>
+        </DataTemplate>
+    </Shell.ItemTemplate>
+
     <ShellContent Title="Tableau de bord"
                   Route="DashboardPage"
                   ContentTemplate="{DataTemplate pages:DashboardPage}" />

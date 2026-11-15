@@ -2,47 +2,187 @@
 <ContentPage x:Class="ReservationSalles.Pages.DashboardPage"
              xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:ReservationSalles.ViewModels"
              Title="Tableau de bord"
+             Shell.NavBarIsVisible="{OnIdiom Desktop=False, Default=True}"
              BackgroundColor="{StaticResource CouleurFond}">
 
+    <ContentPage.Resources>
+        <Color x:Key="Indigo">#2F2F85</Color>
+
+        <!-- Carte arrondie avec ombre douce -->
+        <Style x:Key="CarteDb" TargetType="Border">
+            <Setter Property="StrokeShape" Value="RoundRectangle 20" />
+            <Setter Property="Stroke" Value="Transparent" />
+            <Setter Property="Padding" Value="20" />
+            <Setter Property="BackgroundColor"
+                    Value="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}" />
+            <Setter Property="Shadow">
+                <Setter.Value>
+                    <Shadow Brush="#2F2F85" Opacity="0.14" Radius="18" Offset="0,8" />
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="Discret" TargetType="Label">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextColor"
+                    Value="{AppThemeBinding Light={StaticResource MutedLight}, Dark={StaticResource MutedDark}}" />
+        </Style>
+
+        <Style x:Key="Chiffre" TargetType="Label">
+            <Setter Property="FontSize" Value="44" />
+            <Setter Property="FontAttributes" Value="Bold" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light=#2F2F85, Dark=#B9BCFF}" />
+        </Style>
+    </ContentPage.Resources>
+
     <ScrollView>
-        <VerticalStackLayout Padding="20" Spacing="16">
+        <VerticalStackLayout Padding="{OnIdiom Desktop='32,28', Default='16'}" Spacing="22">
 
-            <Label Text="Réservation de salles" Style="{StaticResource TitrePage}"
-                   HorizontalOptions="Center" />
-            <Label Text="Consultez les salles et réservez en quelques clics."
-                   Style="{StaticResource TexteNormal}" HorizontalTextAlignment="Center" />
-
-            <!-- Deux cartes côte à côte (valeurs liées au ViewModel) -->
-            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                <Border Grid.Column="0" Style="{StaticResource Carte}">
-                    <VerticalStackLayout Spacing="4">
-                        <Label Text="{Binding NombreSallesDisponibles}" FontSize="40" FontAttributes="Bold"
-                               TextColor="{StaticResource CouleurPrincipale}" HorizontalOptions="Center" />
-                        <Label Text="Salles disponibles" Style="{StaticResource TexteNormal}"
-                               HorizontalOptions="Center" />
-                        <Label Text="{Binding NombreTotalSalles, StringFormat='sur {0} au total'}"
-                               FontSize="13" TextColor="Gray" HorizontalOptions="Center" />
-                    </VerticalStackLayout>
-                </Border>
-
-                <Border Grid.Column="1" Style="{StaticResource Carte}">
-                    <VerticalStackLayout Spacing="4">
-                        <Label Text="{Binding NombreReservations}" FontSize="40" FontAttributes="Bold"
-                               TextColor="{StaticResource CouleurPrincipale}" HorizontalOptions="Center" />
-                        <Label Text="Réservations" Style="{StaticResource TexteNormal}"
-                               HorizontalOptions="Center" />
-                    </VerticalStackLayout>
-                </Border>
+            <!-- En-tête -->
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <VerticalStackLayout Spacing="2">
+                    <Label Text="Bonjour, content de vous revoir" Style="{StaticResource Discret}" FontSize="13" />
+                    <Label Text="Votre tableau de bord est à jour" FontSize="26" FontAttributes="Bold" />
+                </VerticalStackLayout>
+                <Button Grid.Column="1" Text="Nouvelle réservation" VerticalOptions="Start"
+                        BackgroundColor="{StaticResource Indigo}" CornerRadius="12" Padding="18,12"
+                        Clicked="OnListeClicked" />
             </Grid>
 
-            <!-- Navigation rapide -->
-            <Label Text="Navigation" FontSize="20" FontAttributes="Bold"
-                   TextColor="{StaticResource CouleurTexte}" />
-            <Button Text="Voir la liste des salles" Style="{StaticResource BoutonPrincipal}"
-                    Clicked="OnListeClicked" />
-            <Button Text="Mes réservations" Style="{StaticResource BoutonSecondaire}"
-                    Clicked="OnReservationsClicked" />
+            <!-- Rangée 1 : chiffres clés (les cartes passent à la ligne sur petit écran) -->
+            <FlexLayout Wrap="Wrap" JustifyContent="Start" AlignItems="Stretch">
+
+                <!-- Salles disponibles -->
+                <Border Style="{StaticResource CarteDb}" WidthRequest="260" FlexLayout.Grow="1"
+                        Margin="0,0,16,16"
+                        BackgroundColor="{AppThemeBinding Light=#FDEEEA, Dark=#2C2540}">
+                    <Grid RowDefinitions="*,Auto" RowSpacing="16">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Text="Salles disponibles" Style="{StaticResource Discret}" FontSize="13" />
+                            <Label Text="{Binding NombreSallesDisponibles}" Style="{StaticResource Chiffre}" />
+                            <Label Text="{Binding NombreTotalSalles, StringFormat='sur {0} au total'}"
+                                   Style="{StaticResource Discret}" />
+                        </VerticalStackLayout>
+                        <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
+                            <Label Text="Réserver une salle" FontAttributes="Bold" VerticalOptions="Center" />
+                            <Button Grid.Column="1" Text="+" FontSize="22" Padding="0"
+                                    WidthRequest="44" HeightRequest="44" CornerRadius="12"
+                                    BackgroundColor="{StaticResource Indigo}"
+                                    SemanticProperties.Description="Réserver une salle"
+                                    Clicked="OnListeClicked" />
+                        </Grid>
+                    </Grid>
+                </Border>
+
+                <!-- Réservations -->
+                <Border Style="{StaticResource CarteDb}" WidthRequest="260" FlexLayout.Grow="1"
+                        Margin="0,0,16,16" BackgroundColor="{StaticResource Indigo}">
+                    <Grid RowDefinitions="*,Auto" RowSpacing="16">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Text="Réservations" TextColor="#C9CAF0" FontSize="13" />
+                            <Label Text="{Binding NombreReservations}" FontSize="44" FontAttributes="Bold" TextColor="White" />
+                            <Label Text="{Binding ReservationsAVenir, StringFormat='dont {0} à venir'}"
+                                   TextColor="#C9CAF0" FontSize="12" />
+                        </VerticalStackLayout>
+                        <Button Grid.Row="1" Text="Voir mes réservations" FontSize="13"
+                                BackgroundColor="#4A4DA8" TextColor="White" CornerRadius="12"
+                                Clicked="OnReservationsClicked" />
+                    </Grid>
+                </Border>
+
+                <!-- Prochaine réservation -->
+                <Border Style="{StaticResource CarteDb}" WidthRequest="260" FlexLayout.Grow="1"
+                        Margin="0,0,0,16">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                            <GradientStop Color="#1C2E6D" Offset="0.0" />
+                            <GradientStop Color="#3A6FB0" Offset="1.0" />
+                        </LinearGradientBrush>
+                    </Border.Background>
+                    <VerticalStackLayout Spacing="6" VerticalOptions="Center">
+                        <Label Text="Prochaine réservation" TextColor="#DBE6F3" FontSize="13" />
+                        <Label Text="{Binding ProchaineSalle}" TextColor="White" FontSize="22" FontAttributes="Bold" />
+                        <Label Text="{Binding ProchaineDetail}" TextColor="#DBE6F3" FontSize="13" />
+                    </VerticalStackLayout>
+                </Border>
+            </FlexLayout>
+
+            <!-- Rangée 2 : dernières réservations, taux d'occupation, à venir -->
+            <FlexLayout Wrap="Wrap" JustifyContent="Start" AlignItems="Stretch">
+
+                <Border Style="{StaticResource CarteDb}" WidthRequest="420" FlexLayout.Grow="2"
+                        Margin="0,0,16,16">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Dernières réservations" FontSize="18" FontAttributes="Bold" />
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding DernieresReservations}">
+                            <BindableLayout.EmptyView>
+                                <Label Text="Aucune réservation pour le moment." Style="{StaticResource Discret}"
+                                       Margin="0,12" />
+                            </BindableLayout.EmptyView>
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ReservationAffichage">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Padding="0,10">
+                                        <Border WidthRequest="40" HeightRequest="40" Padding="0"
+                                                Stroke="Transparent" StrokeShape="RoundRectangle 12"
+                                                BackgroundColor="{Binding Couleur}">
+                                            <Label Text="{Binding Initiale}" TextColor="White" FontAttributes="Bold"
+                                                   FontSize="16" HorizontalOptions="Center" VerticalOptions="Center" />
+                                        </Border>
+                                        <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                                            <Label Text="{Binding Salle}" FontSize="14" FontAttributes="Bold" />
+                                            <Label Text="{Binding Utilisateur}" Style="{StaticResource Discret}" />
+                                        </VerticalStackLayout>
+                                        <VerticalStackLayout Grid.Column="2" VerticalOptions="Center">
+                                            <Label Text="{Binding Date}" FontSize="13" HorizontalTextAlignment="End" />
+                                            <Label Text="{Binding Plage}" Style="{StaticResource Discret}"
+                                                   HorizontalTextAlignment="End" />
+                                        </VerticalStackLayout>
+                                    </Grid>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Taux d'occupation -->
+                <Border Style="{StaticResource CarteDb}" WidthRequest="260" FlexLayout.Grow="1"
+                        Margin="0,0,16,16">
+                    <VerticalStackLayout Spacing="10" HorizontalOptions="Center" VerticalOptions="Center">
+                        <Label Text="Taux d'occupation" Style="{StaticResource Discret}" FontSize="13"
+                               HorizontalOptions="Center" />
+                        <Grid WidthRequest="160" HeightRequest="160">
+                            <GraphicsView x:Name="AnneauView"
+                                          SemanticProperties.Description="Taux d'occupation des salles" />
+                            <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center">
+                                <Label Text="{Binding TauxOccupation, StringFormat='{0}%'}" FontSize="30"
+                                       HorizontalOptions="Center" />
+                                <Label Text="des salles occupées" Style="{StaticResource Discret}"
+                                       FontSize="10" HorizontalOptions="Center" />
+                            </VerticalStackLayout>
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Carte rose : réservations à venir -->
+                <Border Style="{StaticResource CarteDb}" WidthRequest="260" FlexLayout.Grow="1"
+                        Margin="0,0,0,16">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                            <GradientStop Color="#F78FC2" Offset="0.0" />
+                            <GradientStop Color="#A98BF5" Offset="1.0" />
+                        </LinearGradientBrush>
+                    </Border.Background>
+                    <VerticalStackLayout Spacing="8" VerticalOptions="Center">
+                        <Label Text="Bon travail !" TextColor="White" FontSize="13" />
+                        <Label Text="{Binding ReservationsAVenir}" TextColor="White" FontSize="44"
+                               FontAttributes="Bold" />
+                        <Label Text="réservations à venir" TextColor="White" FontSize="13" />
+                    </VerticalStackLayout>
+                </Border>
+            </FlexLayout>
+
         </VerticalStackLayout>
     </ScrollView>
 </ContentPage>

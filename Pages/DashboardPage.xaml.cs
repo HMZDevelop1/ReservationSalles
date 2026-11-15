@@ -4,11 +4,14 @@ namespace ReservationSalles.Pages;
 
 public partial class DashboardPage : ContentPage
 {
+    private readonly RingDrawable _anneau = new();
+
     // Le ViewModel est fourni automatiquement (injection de dépendances, voir MauiProgram)
     public DashboardPage(DashboardViewModel viewModel)
     {
         InitializeComponent();
         BindingContext = viewModel;
+        AnneauView.Drawable = _anneau;
     }
 
     // À chaque affichage : on relit la base pour actualiser les chiffres
@@ -19,6 +22,9 @@ public partial class DashboardPage : ContentPage
         if (BindingContext is DashboardViewModel viewModel)
         {
             await viewModel.ActualiserStatistiquesAsync();
+
+            _anneau.Ratio = viewModel.TauxOccupation / 100f;
+            AnneauView.Invalidate();
         }
     }
 
