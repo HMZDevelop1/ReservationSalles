@@ -290,10 +290,13 @@ public class ReservationViewModel : ViewModelBase
 
                 await _baseSalles.ModifierReservationAsync(_reservationEnCours);
 
-                await Application.Current!.MainPage!.DisplayAlert(
-                    "Succès",
-                    $"Réservation modifiée pour {NomSalle} le {DateReservation:dd/MM/yyyy} de {PlageHoraire}.",
-                    "OK");
+                if (Application.Current?.Windows is { Count: > 0 } windows && windows[0].Page is Page page)
+                {
+                    await page.DisplayAlertAsync(
+                        "Succès",
+                        $"Réservation modifiée pour {NomSalle} le {DateReservation:dd/MM/yyyy} de {PlageHoraire}.",
+                        "OK");
+                }
             }
             else
             {
@@ -307,10 +310,13 @@ public class ReservationViewModel : ViewModelBase
 
                 await _baseSalles.AjouterReservationAsync(reservation);
 
-                await Application.Current!.MainPage!.DisplayAlert(
-                    "Succès",
-                    $"Réservation confirmée pour {NomSalle} le {DateReservation:dd/MM/yyyy} de {PlageHoraire}.",
-                    "OK");
+                if (Application.Current?.Windows is { Count: > 0 } windows && windows[0].Page is Page page)
+                {
+                    await page.DisplayAlertAsync(
+                        "Succès",
+                        $"Réservation confirmée pour {NomSalle} le {DateReservation:dd/MM/yyyy} de {PlageHoraire}.",
+                        "OK");
+                }
             }
 
             await Shell.Current.GoToAsync("..");

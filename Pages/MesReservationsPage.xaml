@@ -5,7 +5,7 @@
              Title="Mes réservations"
              BackgroundColor="{StaticResource CouleurFond}">
 
-    <Grid RowDefinitions="Auto,*,Auto" Padding="16" RowSpacing="10">
+    <Grid RowDefinitions="Auto,Auto,*,Auto" Padding="16" RowSpacing="10">
 
         <VerticalStackLayout Grid.Row="0" Spacing="2">
             <Label Text="Mes réservations" Style="{StaticResource TitrePage}" />
@@ -13,8 +13,38 @@
                    FontSize="14" TextColor="Gray" />
         </VerticalStackLayout>
 
+        <Border Grid.Row="1"
+                Padding="8,0"
+                BackgroundColor="{AppThemeBinding Light=White, Dark=#1F1F1F}"
+                Stroke="{AppThemeBinding Light=#D5D9E3, Dark=#2F333D}"
+                StrokeShape="RoundRectangle 16"
+                StrokeThickness="1">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <SearchBar Grid.Column="0"
+                           Placeholder="Rechercher une réservation..."
+                           Text="{Binding SearchText, Mode=TwoWay}"
+                           PlaceholderColor="{AppThemeBinding Light=#6B7280, Dark=#A0AEC0}"
+                           TextColor="{AppThemeBinding Light=#111827, Dark=#F5F7FA}"
+                           CancelButtonColor="{AppThemeBinding Light=#2E5AAC, Dark=#7CC6FF}"
+                           BackgroundColor="Transparent"
+                           HeightRequest="52" />
+                <Button Grid.Column="1"
+                        Text="✕"
+                        Command="{Binding EffacerRechercheCommand}"
+                        IsVisible="{Binding ARechercheActive}"
+                        WidthRequest="44"
+                        HeightRequest="44"
+                        CornerRadius="22"
+                        Padding="0"
+                        FontSize="18"
+                        FontAttributes="Bold"
+                        BackgroundColor="{AppThemeBinding Light=#E5E7EB, Dark=#2F333D}"
+                        TextColor="{AppThemeBinding Light=#111827, Dark=#F5F7FA}" />
+            </Grid>
+        </Border>
+
         <!-- La réservation touchée est enregistrée dans ReservationSelectionnee du ViewModel -->
-        <CollectionView Grid.Row="1"
+        <CollectionView Grid.Row="2"
                         ItemsSource="{Binding Reservations}"
                         SelectionMode="Single"
                         SelectedItem="{Binding ReservationSelectionnee}">
@@ -23,9 +53,15 @@
             </CollectionView.ItemsLayout>
 
             <CollectionView.EmptyView>
-                <Label Text="Aucune réservation pour le moment."
-                       Style="{StaticResource TexteNormal}"
-                       HorizontalOptions="Center" Margin="0,40,0,0" />
+                <VerticalStackLayout Padding="0,40,0,0" Spacing="8" HorizontalOptions="Center">
+                    <Label Text="Aucune réservation trouvée."
+                           Style="{StaticResource TexteNormal}"
+                           HorizontalTextAlignment="Center" />
+                    <Label Text="Essayez un nom, une salle, une date ou une plage horaire."
+                           FontSize="13"
+                           TextColor="{AppThemeBinding Light=#6B7280, Dark=#A0AEC0}"
+                           HorizontalTextAlignment="Center" />
+                </VerticalStackLayout>
             </CollectionView.EmptyView>
 
             <CollectionView.ItemTemplate>
@@ -47,7 +83,7 @@
         </CollectionView>
 
         <!-- Afficher, Modifier et Supprimer sont actifs seulement quand une réservation est sélectionnée -->
-        <Grid Grid.Row="2" ColumnDefinitions="*,*,*" ColumnSpacing="8">
+        <Grid Grid.Row="3" ColumnDefinitions="*,*,*" ColumnSpacing="8">
             <Button Grid.Column="0" Text="Afficher"
                     Style="{StaticResource BoutonPrincipal}"
                     Command="{Binding AfficherCommand}" />
