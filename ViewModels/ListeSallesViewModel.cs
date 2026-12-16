@@ -1,28 +1,50 @@
+using System.Collections.ObjectModel;
 using ReservationSalles.Models;
 using ReservationSalles.Services;
-using System.Collections.ObjectModel;
 
 namespace ReservationSalles.ViewModels;
 
 /// <summary>
-/// ViewModel pour la liste des salles.
-/// Gère la sélection, la navigation et la recherche locale.
+/// Liste des salles : on touche une salle, puis « Voir les détails ».
+/// Phase 2 : recherche et filtre « disponibles seulement ».
 /// </summary>
-public class ListeSallesViewModel : ViewModelBase
+public class ListeSallesViewModel : BaseViewModel
 {
-    private readonly BaseSalles _baseSalles;
-    private readonly List<Salle> _toutesSalles = new();
+    private readonly BaseSalles _base;
+    private List<Salle> _toutesLesSalles = new();
+    private ObservableCollection<Salle> _salles = new();
     private Salle? _salleSelectionnee;
     private string _texteRecherche = string.Empty;
+    private bool _disponiblesSeulement;
+    private string _resultatsTexte = string.Empty;
 
-    /// <summary>
-    /// Collection affichée après filtrage.
-    /// </summary>
-    public ObservableCollection<Salle> Salles { get; } = new();
+    public ListeSallesViewModel(BaseSalles baseSalles)
+    {
+        _base = baseSalles;
+        VoirDetailCommand = new Command(async () => await VoirDetailAsync(), () => SalleSelectionnee is not null);
+    }
 
-    /// <summary>
-    /// Texte saisi dans la barre de recherche.
-    /// </summary>
+    /// <summary>Actif seulement quand une salle est sélectionnée</summary>
+    public Command VoirDetailCommand { get; }
+
+    public ObservableCollection<Salle> Salles
+    {
+        get => _salles;
+        set => SetProperty(ref _salles, value);
+    }
+
+    public Salle? SalleSelectionnee
+    {
+        get => _salleSelectionnee;
+        set
+        {
+            if (SetProperty(ref _salleSelectionnee, value))
+            {
+                VoirDetailCommand.ChangeCanExecute();
+            }
+        }
+    }
+
     public string TexteRecherche
     {
         get => _texteRecherche;
@@ -30,113 +52,67 @@ public class ListeSallesViewModel : ViewModelBase
         {
             if (SetProperty(ref _texteRecherche, value ?? string.Empty))
             {
-                AppliquerFiltre();
+                Filtrer();
             }
         }
     }
 
-    /// <summary>
-    /// Salle actuellement sélectionnée par l'utilisateur.
-    /// </summary>
-    public Salle? SalleSelectionnee
+    public bool DisponiblesSeulement
     {
-        get => _salleSelectionnee;
-        set => SetProperty(ref _salleSelectionnee, value);
+        get => _disponiblesSeulement;
+        set
+        {
+            if (SetProperty(ref _disponiblesSeulement, value))
+            {
+                Filtrer();
+            }
+        }
+    }
+
+    public string ResultatsTexte
+    {
+        get => _resultatsTexte;
+        set => SetProperty(ref _resultatsTexte, value);
     }
 
     /// <summary>
-    /// Commande pour afficher les détails de la salle sélectionnée.
-    /// </summary>
-    public RelaisCommande VoirDetailCommand { get; }
-
-    /// <summary>
-    /// Constructeur qui injecte le service d'accès à la base.
-    /// </summary>
-    /// <param name="baseSalles">Service d'accès à la base SQLite</param>
-    public ListeSallesViewModel(BaseSalles baseSalles)
-    {
-        _baseSalles = baseSalles ?? throw new ArgumentNullException(nameof(baseSalles));
-
-        VoirDetailCommand = new RelaisCommande(
-            execute: _ => ExecuterVoirDetail(),
-            canExecute: _ => SalleSelectionnee is not null
-        );
-    }
-
-    /// <summary>
-    /// Charge toutes les salles depuis la base puis applique le filtre courant.
+    /// Relit les salles dans la base
     /// </summary>
     public async Task ChargerAsync()
     {
-        var salles = await _baseSalles.ObtenirSallesAsync();
-
-        _toutesSalles.Clear();
-        foreach (var salle in salles)
-        {
-            _toutesSalles.Add(salle);
-        }
-
-        AppliquerFiltre();
-    }
-
-    /// <summary>
-    /// Applique la recherche locale sur la liste complète sans modifier les données originelles.
-    /// </summary>
-    private void AppliquerFiltre()
-    {
-        var texteRecherche = _texteRecherche.Trim();
-
-        var sallesAffichees = string.IsNullOrWhiteSpace(texteRecherche)
-            ? _toutesSalles
-            : _toutesSalles.Where(salle =>
-                salle.Nom.Contains(texteRecherche, StringComparison.OrdinalIgnoreCase)).ToList();
-
-        Salles.Clear();
-        foreach (var salle in sallesAffichees)
-        {
-            Salles.Add(salle);
-        }
-
-        if (SalleSelectionnee is not null && !Salles.Contains(SalleSelectionnee))
-        {
-            SalleSelectionnee = null;
-        }
-    }
-
-    /// <summary>
-    /// Navigue vers la page de détail de la salle sélectionnée.
-    /// </summary>
-    private async void ExecuterVoirDetail()
-    {
-        if (SalleSelectionnee is null)
-            return;
-
         try
         {
-            await Shell.Current.GoToAsync(
-                "DetailSallePage",
-                new Dictionary<string, object>
-                {
-                    ["Salle"] = SalleSelectionnee
-                });
+            _toutesLesSalles = await _base.ObtenirSallesAsync();
+            Filtrer();
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Erreur lors de la navigation: {ex.Message}");
+            await AlerteAsync("Erreur", "Impossible de charger les salles : " + ex.Message);
         }
     }
 
-    /// <summary>
-    /// Appelé lors de la sélection d'une salle.
-    /// Met à jour l'état de la commande VoirDetailCommand.
-    /// </summary>
-    protected override void OnPropertyChanged(string propertyName = "")
+    private void Filtrer()
     {
-        base.OnPropertyChanged(propertyName);
+        string texte = TexteRecherche.Trim();
+        var resultat = _toutesLesSalles.Where(s =>
+            (!DisponiblesSeulement || s.EstDisponible)
+            && (texte.Length == 0
+                || s.Nom.Contains(texte, StringComparison.OrdinalIgnoreCase)
+                || (s.Localisation ?? string.Empty).Contains(texte, StringComparison.OrdinalIgnoreCase)
+                || (s.EquipementsTexteBrut ?? string.Empty).Contains(texte, StringComparison.OrdinalIgnoreCase)));
 
-        if (propertyName == nameof(SalleSelectionnee))
+        SalleSelectionnee = null;
+        Salles = new ObservableCollection<Salle>(resultat);
+        ResultatsTexte = Salles.Count <= 1 ? $"{Salles.Count} salle" : $"{Salles.Count} salles";
+    }
+
+    private async Task VoirDetailAsync()
+    {
+        if (SalleSelectionnee is null)
         {
-            VoirDetailCommand.RaiseCanExecuteChanged();
+            return;
         }
+
+        await Shell.Current.GoToAsync($"DetailSallePage?SalleId={SalleSelectionnee.Id}");
     }
 }

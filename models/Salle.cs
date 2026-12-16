@@ -17,11 +17,14 @@ public class Salle
     // dans une seule colonne texte, séparés par des points-virgules.
     public string EquipementsTexteBrut { get; set; } = string.Empty;
 
+    // Phase 2 : tarif à l'heure (nouvelle colonne, vaut 0 pour les salles déjà en base)
+    public double TarifHoraire { get; set; }
+
     [Ignore]
     public List<string> Equipements
     {
-        get => EquipementsTexteBrut
-            .Split(';', StringSplitOptions.RemoveEmptyEntries)
+        get => (EquipementsTexteBrut ?? string.Empty)
+            .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .ToList();
         set => EquipementsTexteBrut = string.Join(';', value);
     }
@@ -34,4 +37,14 @@ public class Salle
 
     [Ignore]
     public string TexteCapacite => $"{Capacite} personnes";
+
+    /// <summary>Tarif utilisé pour les calculs (25 $/h si aucun tarif n'est saisi)</summary>
+    [Ignore]
+    public double TarifEffectif => TarifHoraire > 0 ? TarifHoraire : 25;
+
+    [Ignore]
+    public string TexteTarif => $"{TarifEffectif:0.00} $ / heure";
+
+    // Le Picker affiche ToString() : on y met le nom de la salle
+    public override string ToString() => EstDisponible ? Nom : $"{Nom} (occupée)";
 }

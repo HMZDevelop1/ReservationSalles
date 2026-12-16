@@ -35,6 +35,6 @@ public partial class DashboardPage : ContentPage
 
     private async void OnReservationsClicked(object sender, EventArgs e)
     {
-        await Shell.Current.GoToAsync("//MesReservationsPage");
+        await Shell.Current.GoToAsync("//GestionReservationsPage");
     }
 }

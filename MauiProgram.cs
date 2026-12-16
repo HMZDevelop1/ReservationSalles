@@ -27,14 +27,14 @@ public static class MauiProgram
         builder.Services.AddTransient<ListeSallesViewModel>();
         builder.Services.AddTransient<DetailSalleViewModel>();
         builder.Services.AddTransient<ReservationViewModel>();
-        builder.Services.AddTransient<MesReservationsViewModel>();
+        builder.Services.AddTransient<GestionReservationsViewModel>();
 
         // Les pages (elles reçoivent leur ViewModel dans le constructeur)
         builder.Services.AddTransient<DashboardPage>();
         builder.Services.AddTransient<ListeSallesPage>();
         builder.Services.AddTransient<DetailSallePage>();
         builder.Services.AddTransient<ReservationPage>();
-        builder.Services.AddTransient<MesReservationsPage>();
+        builder.Services.AddTransient<GestionReservationsPage>();
 
         // Permet de sélectionner (et copier) le texte des Label marqués ClassId="selectionnable"
         LabelHandler.Mapper.AppendToMapping("TexteSelectionnable", (handler, view) =>
@@ -56,6 +56,17 @@ public static class MauiProgram
             }
 #endif
         });
+
+#if ANDROID
+        // Android : retire le trait de soulignement des champs (ils sont déjà dans un cadre arrondi)
+        var transparent = global::Android.Content.Res.ColorStateList.ValueOf(global::Android.Graphics.Color.Transparent);
+        EntryHandler.Mapper.AppendToMapping("SansSoulignement", (handler, view) =>
+            handler.PlatformView.BackgroundTintList = transparent);
+        PickerHandler.Mapper.AppendToMapping("SansSoulignement", (handler, view) =>
+            handler.PlatformView.BackgroundTintList = transparent);
+        DatePickerHandler.Mapper.AppendToMapping("SansSoulignement", (handler, view) =>
+            handler.PlatformView.BackgroundTintList = transparent);
+#endif
 
 #if DEBUG
         builder.Logging.AddDebug();

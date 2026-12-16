@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage x:Class="ReservationSalles.Pages.GestionReservationsPage"
+             xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:ReservationSalles.ViewModels"
+             xmlns:pages="clr-namespace:ReservationSalles.Pages"
+             x:DataType="vm:GestionReservationsViewModel"
+             Title="Réservations"
+             BackgroundColor="{StaticResource CouleurPageFond}">
+
+    <ContentPage.Resources>
+
+        <!-- Carte d'une réservation -->
+        <DataTemplate x:Key="ModeleReservation" x:DataType="vm:LigneReservationViewModel">
+            <Border Style="{StaticResource CarteBlanche}" Margin="{Binding Marge}" Padding="12">
+                <Grid RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,Auto" RowSpacing="8" ColumnSpacing="8">
+
+                    <VerticalStackLayout Spacing="2">
+                        <Label Text="{Binding Titre}" Style="{StaticResource TitreCarte}" LineBreakMode="TailTruncation" />
+                        <Label Text="{Binding SousTitre}" Style="{StaticResource SousTitre}" LineBreakMode="TailTruncation" />
+                    </VerticalStackLayout>
+
+                    <Button Grid.Column="1" Text="{Binding StatutTexte}" Command="{Binding StatutCommand}"
+                            BackgroundColor="{Binding StatutFond}" TextColor="{Binding StatutCouleur}"
+                            Style="{StaticResource Puce}" VerticalOptions="Start" />
+
+                    <Grid Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                        <Label Text="{Binding DateTexte}" FontSize="13" TextColor="#0A0F2C" VerticalOptions="Center" />
+                        <Border Grid.Column="1" IsVisible="{Binding AMateriel}" BackgroundColor="#EFE7FF" StrokeThickness="0"
+                                StrokeShape="RoundRectangle 9" Padding="8,2" VerticalOptions="Center">
+                            <Label Text="{Binding MaterielBadge}" FontSize="11" TextColor="#6B2BD9" />
+                        </Border>
+                        <Border Grid.Column="2" IsVisible="{Binding EstDansSerie}" BackgroundColor="#E4E8F7" StrokeThickness="0"
+                                StrokeShape="RoundRectangle 9" Padding="8,2" VerticalOptions="Center">
+                            <Label Text="🔁 série" FontSize="11" TextColor="#2F2F85" />
+                        </Border>
+                    </Grid>
+
+                    <!-- Actions rapides : 2 x 2 pour tenir sur un téléphone -->
+                    <Grid Grid.Row="2" Grid.ColumnSpan="2" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="8">
+                        <Button Text="{Binding PaiementTexte}" Command="{Binding PaiementCommand}"
+                                BackgroundColor="{Binding PaiementFond}" TextColor="{Binding PaiementCouleur}" Style="{StaticResource Puce}" />
+                        <Button Grid.Column="1" Text="{Binding DocumentsTexte}" Command="{Binding DocumentsCommand}"
+                                BackgroundColor="{Binding DocumentsFond}" TextColor="{Binding DocumentsCouleur}" Style="{StaticResource Puce}" />
+                        <Button Grid.Row="1" Text="{Binding ConventionTexte}" Command="{Binding ConventionCommand}"
+                                BackgroundColor="{Binding ConventionFond}" TextColor="{Binding ConventionCouleur}" Style="{StaticResource Puce}" />
+                        <Button Grid.Row="1" Grid.Column="1" Text="{Binding EdlTexte}" Command="{Binding EdlCommand}"
+                                BackgroundColor="{Binding EdlFond}" TextColor="{Binding EdlCouleur}" Style="{StaticResource Puce}" />
+                    </Grid>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <!-- Carte d'une série (réservations hebdomadaires regroupées) -->
+        <DataTemplate x:Key="ModeleSerie" x:DataType="vm:LigneSerieViewModel">
+            <Border Style="{StaticResource CarteBlanche}" BackgroundColor="#EEF1FA" Stroke="#2F2F85" StrokeThickness="1.5" Padding="12">
+                <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnDefinitions="*,Auto" RowSpacing="6" ColumnSpacing="8">
+                    <Label Text="{Binding Titre}" Style="{StaticResource TitreCarte}" LineBreakMode="TailTruncation" VerticalOptions="Center" />
+                    <Border Grid.Column="1" BackgroundColor="#2F2F85" StrokeThickness="0" StrokeShape="RoundRectangle 9"
+                            Padding="8,3" VerticalOptions="Center">
+                        <Label Text="{Binding NbOccurrencesTexte}" TextColor="White" FontSize="11" FontAttributes="Bold" />
+                    </Border>
+                    <Label Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding SousTitre}" Style="{StaticResource SousTitre}" LineBreakMode="TailTruncation" />
+                    <Label Grid.Row="2" Grid.ColumnSpan="2" Text="{Binding PeriodeTexte}" FontSize="13" TextColor="#0A0F2C" />
+                    <Label Grid.Row="3" Grid.ColumnSpan="2" Text="{Binding TotalTexte}" FontSize="12" TextColor="#5B6785" />
+                    <Grid Grid.Row="4" Grid.ColumnSpan="2" ColumnDefinitions="*,*,Auto" ColumnSpacing="6">
+                        <Button Text="{Binding ToutApprouverTexte}" Command="{Binding ToutApprouverCommand}"
+                                BackgroundColor="#E3F8EC" TextColor="#0F7A3D" Style="{StaticResource Puce}" />
+                        <Button Grid.Column="1" Text="✕ Tout refuser" Command="{Binding ToutRefuserCommand}"
+                                BackgroundColor="#FDE8EC" TextColor="#C4122F" Style="{StaticResource Puce}" />
+                        <Button Grid.Column="2" Text="{Binding DetailsTexte}" Command="{Binding DetailsCommand}"
+                                BackgroundColor="Transparent" TextColor="#0057FF" Style="{StaticResource Puce}" />
+                    </Grid>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <pages:SelecteurModeleReservation x:Key="SelecteurModele"
+                                          ModeleReservation="{StaticResource ModeleReservation}"
+                                          ModeleSerie="{StaticResource ModeleSerie}" />
+    </ContentPage.Resources>
+
+    <Grid RowDefinitions="Auto,*,Auto" Padding="16,12,16,8" RowSpacing="10">
+
+        <!-- ===== En-tête : titre, onglets, recherche, filtres ===== -->
+        <VerticalStackLayout Spacing="10">
+            <VerticalStackLayout Spacing="2">
+                <Label Text="Gestion des réservations" Style="{StaticResource TitrePage}" FontSize="22" />
+                <Label Text="Consultez et gérez les demandes de réservation de salles et de matériel"
+                       Style="{StaticResource SousTitre}" />
+            </VerticalStackLayout>
+
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <!-- Onglets Salles / Matériel -->
+                <Border BackgroundColor="#E4E8F2" StrokeThickness="0" StrokeShape="RoundRectangle 12" Padding="3">
+                    <HorizontalStackLayout Spacing="2">
+                        <Button Text="🏠 Salles" Command="{Binding ModeSallesCommand}"
+                                BackgroundColor="{Binding FondSalles}" TextColor="{Binding TexteSalles}"
+                                Style="{StaticResource Puce}" CornerRadius="10" />
+                        <Button Text="📦 Matériel" Command="{Binding ModeMaterielCommand}"
+                                BackgroundColor="{Binding FondMateriel}" TextColor="{Binding TexteMateriel}"
+                                Style="{StaticResource Puce}" CornerRadius="10" />
+                    </HorizontalStackLayout>
+                </Border>
+                <Button Grid.Column="2" Text="+ Nouvelle" Command="{Binding NouvelleReservationCommand}"
+                        Style="{StaticResource BoutonPrincipal}" HeightRequest="44" Padding="16,0" FontSize="14" />
+            </Grid>
+
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <Border Style="{StaticResource ChampSaisie}">
+                    <Entry Placeholder="🔍 Nom, courriel, salle…" Text="{Binding Recherche}"
+                           ClearButtonVisibility="WhileEditing" ReturnType="Search" />
+                </Border>
+                <Button Grid.Column="1" Text="{Binding FiltresBoutonTexte}" Command="{Binding BasculerFiltresCommand}"
+                        Style="{StaticResource Puce}" BackgroundColor="White" BorderColor="#C9D2E3" BorderWidth="1"
+                        CornerRadius="10" HeightRequest="46" />
+            </Grid>
+
+            <!-- Panneau de filtres (repliable) -->
+            <Border IsVisible="{Binding FiltresVisibles}" Style="{StaticResource CarteBlanche}" Padding="10">
+                <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="8">
+                    <Border Style="{StaticResource ChampSaisie}">
+                        <Picker Title="Statut" ItemsSource="{Binding FiltresStatut}" SelectedIndex="{Binding FiltreStatutIndex}" FontSize="13" />
+                    </Border>
+                    <Border Grid.Column="1" Style="{StaticResource ChampSaisie}">
+                        <Picker Title="Paiement" ItemsSource="{Binding FiltresPaiement}" SelectedIndex="{Binding FiltrePaiementIndex}" FontSize="13" />
+                    </Border>
+                    <Grid Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="*,Auto">
+                        <VerticalStackLayout VerticalOptions="Center">
+                            <Label Text="Grouper les séries" FontSize="14" FontAttributes="Bold" TextColor="#0A0F2C" />
+                            <Label Text="Une seule carte par série hebdomadaire" Style="{StaticResource SousTitre}" />
+                        </VerticalStackLayout>
+                        <Switch Grid.Column="1" IsToggled="{Binding GrouperSeries}" OnColor="#0057FF" />
+                    </Grid>
+                    <Button Grid.Row="2" Grid.ColumnSpan="2" Text="Réinitialiser les filtres"
+                            Command="{Binding ReinitialiserFiltresCommand}" Style="{StaticResource Puce}" />
+                </Grid>
+            </Border>
+        </VerticalStackLayout>
+
+        <!-- ===== Liste des réservations (1 colonne sur téléphone, 2+ sur grand écran) ===== -->
+        <CollectionView x:Name="ListeReservations" Grid.Row="1"
+                        ItemsSource="{Binding Elements}"
+                        ItemTemplate="{StaticResource SelecteurModele}"
+                        SelectionMode="None">
+            <CollectionView.ItemsLayout>
+                <GridItemsLayout Orientation="Vertical" Span="1" VerticalItemSpacing="10" HorizontalItemSpacing="10" />
+            </CollectionView.ItemsLayout>
+            <CollectionView.EmptyView>
+                <VerticalStackLayout Spacing="6" Margin="0,40" HorizontalOptions="Center">
+                    <Label Text="📭" FontSize="36" HorizontalTextAlignment="Center" />
+                    <Label Text="Aucune réservation ne correspond." Style="{StaticResource SousTitre}" HorizontalTextAlignment="Center" />
+                </VerticalStackLayout>
+            </CollectionView.EmptyView>
+        </CollectionView>
+
+        <ActivityIndicator Grid.Row="1" IsRunning="{Binding EstOccupe}" IsVisible="{Binding EstOccupe}"
+                           Color="#0057FF" VerticalOptions="Center" HorizontalOptions="Center" />
+
+        <!-- ===== Pagination ===== -->
+        <Grid Grid.Row="2" RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" RowSpacing="6">
+            <Label Text="{Binding ResultatsTexte}" Style="{StaticResource SousTitre}" VerticalOptions="Center" />
+            <HorizontalStackLayout Grid.Column="1" Spacing="4">
+                <Label Text="Afficher" FontSize="13" TextColor="#5B6785" VerticalOptions="Center" />
+                <Border Style="{StaticResource ChampSaisie}" MinimumHeightRequest="36" Padding="6,0">
+                    <Picker ItemsSource="{Binding TaillesPage}" SelectedIndex="{Binding TaillePageIndex}"
+                            WidthRequest="44" FontSize="13" HorizontalTextAlignment="Center" />
+                </Border>
+                <Label Text="par page" FontSize="13" TextColor="#5B6785" VerticalOptions="Center" />
+            </HorizontalStackLayout>
+
+            <HorizontalStackLayout Grid.Row="1" Grid.ColumnSpan="2" HorizontalOptions="Center" Spacing="4">
+                <Button Text="‹ Préc." Command="{Binding PagePrecedenteCommand}" Style="{StaticResource Puce}" BackgroundColor="White" />
+                <HorizontalStackLayout Spacing="4" BindableLayout.ItemsSource="{Binding PagesBoutons}">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="vm:PageBouton">
+                            <Button Text="{Binding Texte}" Command="{Binding Command}"
+                                    BackgroundColor="{Binding Fond}" TextColor="{Binding CouleurTexte}"
+                                    Style="{StaticResource Puce}" WidthRequest="38" Padding="0" />
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </HorizontalStackLayout>
+                <Button Text="Suiv. ›" Command="{Binding PageSuivanteCommand}" Style="{StaticResource Puce}" BackgroundColor="White" />
+            </HorizontalStackLayout>
+        </Grid>
+    </Grid>
+</ContentPage>

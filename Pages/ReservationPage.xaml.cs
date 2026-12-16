@@ -37,6 +37,13 @@ public partial class ReservationPage : ContentPage
         };
     }
 
+    // À chaque affichage : charge les salles, le matériel et (en modification) la réservation
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+        await _viewModel.ChargerAsync();
+    }
+
     // Quand l'utilisateur choisit une plage, on la donne au ViewModel
     private void OnPlageChoisie(object? sender, EventArgs e)
     {

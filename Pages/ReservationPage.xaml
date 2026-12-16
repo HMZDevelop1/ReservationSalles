@@ -3,11 +3,13 @@
              xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:system="clr-namespace:System;assembly=System.Runtime"
+             xmlns:vm="clr-namespace:ReservationSalles.ViewModels"
+             x:DataType="vm:ReservationViewModel"
              Title="Réservation"
              BackgroundColor="{StaticResource CouleurFond}">
 
     <ScrollView>
-        <VerticalStackLayout Padding="20" Spacing="8">
+        <VerticalStackLayout Padding="20" Spacing="8" MaximumWidthRequest="680">
 
             <Label Text="{Binding TitrePage}" Style="{StaticResource TitrePage}" />
 
@@ -16,20 +18,38 @@
                     <Label Text="Salle choisie" FontSize="13" TextColor="Gray" />
                     <Label Text="{Binding NomSalle}" FontSize="20" FontAttributes="Bold"
                            TextColor="{StaticResource CouleurPrincipale}" />
+                    <Label Text="{Binding InfoSalle}" FontSize="13" TextColor="Gray" />
                 </VerticalStackLayout>
             </Border>
 
-            <Label Text="Votre nom" Style="{StaticResource TexteNormal}" Margin="0,8,0,0" />
-            <Entry Placeholder="Ex. : Marie Tremblay" Text="{Binding NomUtilisateur}" />
+            <!-- Phase 2 : on peut aussi choisir (ou changer) la salle ici -->
+            <Label Text="Salle" Style="{StaticResource TexteNormal}" Margin="0,8,0,0" />
+            <Border Style="{StaticResource ChampSaisie}">
+                <Picker Title="Choisir une salle" ItemsSource="{Binding Salles}" SelectedItem="{Binding SalleSelectionnee}" />
+            </Border>
+
+            <Label Text="Votre nom" Style="{StaticResource TexteNormal}" />
+            <Border Style="{StaticResource ChampSaisie}">
+                <Entry Placeholder="Ex. : Marie Tremblay" Text="{Binding NomUtilisateur}" />
+            </Border>
+
+            <Label Text="Courriel (facultatif)" Style="{StaticResource TexteNormal}" />
+            <Border Style="{StaticResource ChampSaisie}">
+                <Entry Placeholder="nom@exemple.ca" Text="{Binding Email}" Keyboard="Email" />
+            </Border>
 
             <Label Text="Date de réservation" Style="{StaticResource TexteNormal}" />
-            <DatePicker Date="{Binding DateReservation}"
-                        MinimumDate="{x:Static system:DateTime.Today}" />
+            <Border Style="{StaticResource ChampSaisie}">
+                <DatePicker Date="{Binding DateReservation}" Format="dd/MM/yyyy"
+                            MinimumDate="{x:Static system:DateTime.Today}" />
+            </Border>
 
             <Label Text="Plage horaire" Style="{StaticResource TexteNormal}" />
-            <Picker x:Name="pickerHoraire"
-                    Title="Choisir une plage horaire"
-                    SelectedIndexChanged="OnPlageChoisie" />
+            <Border Style="{StaticResource ChampSaisie}">
+                <Picker x:Name="pickerHoraire"
+                        Title="Choisir une plage horaire"
+                        SelectedIndexChanged="OnPlageChoisie" />
+            </Border>
 
             <Label Text="Toutes les plages sont déjà réservées pour cette date."
                    Style="{StaticResource MessageErreur}"
@@ -39,11 +59,48 @@
             <Label Text="{Binding PlageHoraire, StringFormat='Plage choisie : {0}'}"
                    FontSize="14" TextColor="Gray" />
 
+            <!-- Phase 2 : matériel -->
+            <Label Text="Matériel (facultatif)" Style="{StaticResource TexteNormal}" />
+            <Border Style="{StaticResource ChampSaisie}">
+                <Picker Title="Matériel" ItemsSource="{Binding Materiels}" SelectedItem="{Binding MaterielSelectionne}" />
+            </Border>
+            <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding MaterielChoisi}">
+                <Label Text="{Binding QuantiteTexte}" Style="{StaticResource TexteNormal}" VerticalOptions="Center" />
+                <Stepper Grid.Column="1" Maximum="50" Minimum="1" Increment="1" Value="{Binding Quantite}" />
+            </Grid>
+
+            <!-- Phase 2 : série hebdomadaire (seulement en création) -->
+            <Border Style="{StaticResource Carte}" IsVisible="{Binding EstModeCreation}" Margin="0,6,0,0">
+                <VerticalStackLayout Spacing="6">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <VerticalStackLayout VerticalOptions="Center">
+                            <Label Text="Répéter chaque semaine" FontAttributes="Bold" Style="{StaticResource TexteNormal}" />
+                            <Label Text="Crée une série de réservations" FontSize="13" TextColor="Gray" />
+                        </VerticalStackLayout>
+                        <Switch Grid.Column="1" IsToggled="{Binding EstRecurrente}" OnColor="{StaticResource CouleurPrincipale}" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding EstRecurrente}">
+                        <Label Text="{Binding NbSemainesTexte}" FontSize="14" VerticalOptions="Center" />
+                        <Stepper Grid.Column="1" Maximum="12" Minimum="2" Increment="1" Value="{Binding NbSemaines}" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Phase 2 : montant -->
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" Margin="0,6,0,0">
+                <Label Text="Montant estimé" Style="{StaticResource TexteNormal}" VerticalOptions="Center" />
+                <Label Grid.Column="1" Text="{Binding MontantEstime}" FontSize="17" FontAttributes="Bold"
+                       TextColor="{StaticResource CouleurPrincipale}" HorizontalTextAlignment="End" VerticalOptions="Center" />
+            </Grid>
+
             <Label Text="{Binding MessageErreur}" Style="{StaticResource MessageErreur}"
                    IsVisible="{Binding AfficherErreur}" />
 
+            <ActivityIndicator IsRunning="{Binding EstOccupe}" IsVisible="{Binding EstOccupe}"
+                               Color="{StaticResource CouleurPrincipale}" />
+
             <Button Text="{Binding TexteBouton}" Style="{StaticResource BoutonPrincipal}"
-                    Margin="0,12,0,0" Command="{Binding ConfirmerCommand}" />
+                    Margin="0,12,0,16" Command="{Binding ConfirmerCommand}" />
         </VerticalStackLayout>
     </ScrollView>
 </ContentPage>
