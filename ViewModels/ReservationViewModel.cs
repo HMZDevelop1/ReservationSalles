@@ -1,97 +1,199 @@
+using System.Collections.ObjectModel;
+using System.Text.RegularExpressions;
+using System.Windows.Input;
 using ReservationSalles.Models;
 using ReservationSalles.Services;
-using System.Collections.ObjectModel;
 
 namespace ReservationSalles.ViewModels;
 
 /// <summary>
-/// ViewModel pour le formulaire de réservation
-/// Reçoit les infos de la salle et gère la création d'une réservation
+/// Formulaire de réservation, en création ou en modification.
+/// Paramètres de navigation : "SalleId" (création) ou "ReservationId" (modification).
+/// Le Picker des plages n'affiche que les plages encore libres (PlagesDisponibles).
 /// </summary>
-[QueryProperty(nameof(SalleId), "SalleId")]
-[QueryProperty(nameof(NomSalle), "NomSalle")]
-[QueryProperty(nameof(ReservationId), "ReservationId")]
-public class ReservationViewModel : ViewModelBase
+public class ReservationViewModel : BaseViewModel, IQueryAttributable
 {
-    private readonly BaseSalles _baseSalles;
-    private Reservation? _reservationEnCours;
+    private static readonly Regex ModeleCourriel = new(@"^[^@\s]+@[^@\s]+\.[^@\s]+$", RegexOptions.Compiled);
+
+    private readonly BaseSalles _base;
+    private int _salleIdDemandee;
     private int _reservationId;
-    private string _titrePage = "Réserver une salle";
-    private string _texteBouton = "Confirmer la réservation";
-    private int _salleId;
-    private string _nomSalle = string.Empty;
+    private Reservation? _reservationOriginale;
+    private int _versionCalcul;
+
     private string _nomUtilisateur = string.Empty;
-    private DateTime _dateReservation = DateTime.Now.AddDays(1);
+    private string _email = string.Empty;
+    private List<Salle> _salles = new();
+    private Salle? _salleSelectionnee;
+    private DateTime? _dateReservation = DateTime.Today;
     private string _plageHoraire = string.Empty;
+    private bool _aucunePlageDisponible;
+    private List<Materiel> _materiels = new();
+    private Materiel? _materielSelectionne;
+    private double _quantite = 1;
+    private bool _estRecurrente;
+    private double _nbSemaines = 2;
     private string _messageErreur = string.Empty;
 
-    /// <summary>
-    /// Identifiant de la réservation à modifier (0 = nouvelle réservation)
-    /// </summary>
-    public int ReservationId
+    public ReservationViewModel(BaseSalles baseSalles)
     {
-        get => _reservationId;
+        _base = baseSalles;
+        ConfirmerCommand = new Command(async () => await ConfirmerAsync());
+    }
+
+    public ICommand ConfirmerCommand { get; }
+
+    // ---------- Mode création / modification ----------
+
+    public bool EstModeCreation => _reservationId == 0;
+
+    public string TitrePage => EstModeCreation ? "Nouvelle réservation" : "Modifier la réservation";
+
+    public string TexteBouton => EstModeCreation ? "Confirmer la réservation" : "Enregistrer les modifications";
+
+    // ---------- Demandeur ----------
+
+    public string NomUtilisateur { get => _nomUtilisateur; set => SetProperty(ref _nomUtilisateur, value ?? string.Empty); }
+
+    public string Email { get => _email; set => SetProperty(ref _email, value ?? string.Empty); }
+
+    // ---------- Salle ----------
+
+    public List<Salle> Salles { get => _salles; set => SetProperty(ref _salles, value); }
+
+    public Salle? SalleSelectionnee
+    {
+        get => _salleSelectionnee;
         set
         {
-            if (SetProperty(ref _reservationId, value) && value > 0)
+            if (SetProperty(ref _salleSelectionnee, value))
             {
-                _ = ChargerReservationAsync(value);
+                OnPropertyChanged(nameof(NomSalle));
+                OnPropertyChanged(nameof(InfoSalle));
+                OnPropertyChanged(nameof(MontantEstime));
+                _ = RecalculerPlagesAsync();
             }
         }
     }
 
-    public string TitrePage
-    {
-        get => _titrePage;
-        private set => SetProperty(ref _titrePage, value);
-    }
+    public string NomSalle => SalleSelectionnee?.Nom ?? "Choisissez une salle";
 
-    public string TexteBouton
-    {
-        get => _texteBouton;
-        private set => SetProperty(ref _texteBouton, value);
-    }
+    public string InfoSalle => SalleSelectionnee is null
+        ? string.Empty
+        : $"{SalleSelectionnee.TexteCapacite} · {SalleSelectionnee.Localisation} · {SalleSelectionnee.TexteTarif}";
 
-    public int SalleId
-    {
-        get => _salleId;
-        set
-        {
-            if (SetProperty(ref _salleId, value))
-            {
-                _ = ActualiserPlagesAsync();
-            }
-        }
-    }
+    // ---------- Date et plage ----------
 
-    public string NomSalle
-    {
-        get => _nomSalle;
-        set => SetProperty(ref _nomSalle, value ?? string.Empty);
-    }
-
-    public string NomUtilisateur
-    {
-        get => _nomUtilisateur;
-        set => SetProperty(ref _nomUtilisateur, value ?? string.Empty);
-    }
-
-    public DateTime DateReservation
+    public DateTime? DateReservation
     {
         get => _dateReservation;
         set
         {
             if (SetProperty(ref _dateReservation, value))
             {
-                _ = ActualiserPlagesAsync();
+                _ = RecalculerPlagesAsync();
             }
         }
     }
 
+    /// <summary>Plages encore libres pour la salle et la date choisies</summary>
+    public ObservableCollection<string> PlagesDisponibles { get; } = new();
+
     public string PlageHoraire
     {
         get => _plageHoraire;
-        set => SetProperty(ref _plageHoraire, value ?? string.Empty);
+        set
+        {
+            if (SetProperty(ref _plageHoraire, value ?? string.Empty))
+            {
+                OnPropertyChanged(nameof(MontantEstime));
+            }
+        }
+    }
+
+    public bool AucunePlageDisponible { get => _aucunePlageDisponible; set => SetProperty(ref _aucunePlageDisponible, value); }
+
+    // ---------- Matériel ----------
+
+    public List<Materiel> Materiels { get => _materiels; set => SetProperty(ref _materiels, value); }
+
+    public Materiel? MaterielSelectionne
+    {
+        get => _materielSelectionne;
+        set
+        {
+            if (SetProperty(ref _materielSelectionne, value))
+            {
+                OnPropertyChanged(nameof(MaterielChoisi));
+                OnPropertyChanged(nameof(MontantEstime));
+            }
+        }
+    }
+
+    public bool MaterielChoisi => MaterielSelectionne is { Id: > 0 };
+
+    public double Quantite
+    {
+        get => _quantite;
+        set
+        {
+            if (SetProperty(ref _quantite, value))
+            {
+                OnPropertyChanged(nameof(QuantiteTexte));
+                OnPropertyChanged(nameof(MontantEstime));
+            }
+        }
+    }
+
+    public string QuantiteTexte => $"Quantité : {(int)Quantite}";
+
+    // ---------- Série hebdomadaire ----------
+
+    public bool EstRecurrente
+    {
+        get => _estRecurrente;
+        set
+        {
+            if (SetProperty(ref _estRecurrente, value))
+            {
+                OnPropertyChanged(nameof(MontantEstime));
+            }
+        }
+    }
+
+    public double NbSemaines
+    {
+        get => _nbSemaines;
+        set
+        {
+            if (SetProperty(ref _nbSemaines, value))
+            {
+                OnPropertyChanged(nameof(NbSemainesTexte));
+                OnPropertyChanged(nameof(MontantEstime));
+            }
+        }
+    }
+
+    public string NbSemainesTexte => $"{(int)NbSemaines} semaines (même jour, même plage)";
+
+    private int NbOccurrences => EstModeCreation && EstRecurrente ? Math.Max(2, (int)NbSemaines) : 1;
+
+    // ---------- Montant et erreurs ----------
+
+    public string MontantEstime
+    {
+        get
+        {
+            if (SalleSelectionnee is null || string.IsNullOrEmpty(PlageHoraire))
+            {
+                return "—";
+            }
+
+            double unitaire = BaseSalles.CalculerMontant(SalleSelectionnee, PlageHoraire, MaterielSelectionne, (int)Quantite);
+            return NbOccurrences > 1
+                ? $"{Formats.Argent(unitaire * NbOccurrences)} ({NbOccurrences} × {Formats.Argent(unitaire)})"
+                : Formats.Argent(unitaire);
+        }
     }
 
     public string MessageErreur
@@ -99,235 +201,258 @@ public class ReservationViewModel : ViewModelBase
         get => _messageErreur;
         set
         {
-            if (SetProperty(ref _messageErreur, value ?? string.Empty))
+            if (SetProperty(ref _messageErreur, value))
             {
                 OnPropertyChanged(nameof(AfficherErreur));
             }
         }
     }
 
-    /// <summary>
-    /// Vrai quand il y a un message d'erreur à afficher
-    /// </summary>
     public bool AfficherErreur => !string.IsNullOrEmpty(MessageErreur);
 
-    private static readonly string[] ToutesLesPlages =
+    // ---------- Chargement ----------
+
+    public void ApplyQueryAttributes(IDictionary<string, object> query)
     {
-        "08:00-09:00",
-        "09:00-10:00",
-        "10:00-11:00",
-        "11:00-12:00",
-        "12:00-13:00",
-        "13:00-14:00",
-        "14:00-15:00",
-        "15:00-16:00",
-        "16:00-17:00",
-        "17:00-18:00"
-    };
+        if (query.TryGetValue("SalleId", out var salle) && int.TryParse(salle?.ToString(), out int salleId))
+        {
+            _salleIdDemandee = salleId;
+        }
 
-    private int _versionActualisation;
-    private bool _aucunePlageDisponible;
-
-    /// <summary>
-    /// Plages horaires encore libres pour la salle et la date choisies
-    /// </summary>
-    public ObservableCollection<string> PlagesDisponibles { get; } = new();
-
-    /// <summary>
-    /// Vrai quand toutes les plages de la journée sont déjà réservées
-    /// </summary>
-    public bool AucunePlageDisponible
-    {
-        get => _aucunePlageDisponible;
-        private set => SetProperty(ref _aucunePlageDisponible, value);
+        if (query.TryGetValue("ReservationId", out var reservation) && int.TryParse(reservation?.ToString(), out int reservationId))
+        {
+            _reservationId = reservationId;
+            OnPropertyChanged(nameof(EstModeCreation));
+            OnPropertyChanged(nameof(TitrePage));
+            OnPropertyChanged(nameof(TexteBouton));
+        }
     }
 
     /// <summary>
-    /// Recalcule la liste des plages libres (salle + date) en retirant celles déjà réservées
+    /// Charge les listes (salles, matériel) et, en modification, la réservation à modifier
     /// </summary>
-    private async Task ActualiserPlagesAsync()
+    public async Task ChargerAsync()
     {
-        if (SalleId <= 0)
+        try
+        {
+            int salleId = SalleSelectionnee?.Id ?? _salleIdDemandee;
+            int materielId = MaterielSelectionne?.Id ?? 0;
+
+            if (_reservationId > 0 && _reservationOriginale is null)
+            {
+                _reservationOriginale = await _base.ObtenirReservationAsync(_reservationId);
+                if (_reservationOriginale is not null)
+                {
+                    var r = _reservationOriginale;
+                    NomUtilisateur = r.NomUtilisateur;
+                    Email = r.Email ?? string.Empty;
+                    DateReservation = r.DateReservation.Date;
+                    PlageHoraire = r.PlageHoraire;
+                    Quantite = Math.Max(1, r.QuantiteMateriel);
+                    salleId = r.SalleId;
+                    materielId = r.MaterielId;
+                }
+            }
+
+            Salles = await _base.ObtenirSallesAsync();
+            var materiels = await _base.ObtenirMaterielsAsync();
+            materiels.Insert(0, new Materiel { Id = 0, Nom = "Aucun matériel" });
+            Materiels = materiels;
+
+            SalleSelectionnee = Salles.FirstOrDefault(s => s.Id == salleId);
+            MaterielSelectionne = Materiels.FirstOrDefault(m => m.Id == materielId) ?? Materiels[0];
+            await RecalculerPlagesAsync();
+        }
+        catch (Exception ex)
+        {
+            await AlerteAsync("Erreur", ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Recalcule les plages libres : on retire celles qui chevauchent une réservation existante
+    /// et, pour aujourd'hui, celles qui sont déjà commencées.
+    /// </summary>
+    private async Task RecalculerPlagesAsync()
+    {
+        int version = ++_versionCalcul;
+        var salle = SalleSelectionnee;
+        DateTime jour = (DateReservation ?? DateTime.Today).Date;
+        int? ignorer = _reservationId > 0 ? _reservationId : null;
+
+        var plagesPrises = salle is null
+            ? new List<string>()
+            : await _base.ObtenirPlagesReserveesAsync(salle.Id, jour, ignorer);
+
+        if (version != _versionCalcul)
+        {
+            return; // un calcul plus récent a été lancé entre-temps
+        }
+
+        var libres = PlagesHoraires.Toutes
+            .Where(p => !plagesPrises.Any(prise => PlagesHoraires.SeChevauchent(prise, p)))
+            .Where(p => jour > DateTime.Today
+                        || !PlagesHoraires.TryLire(p, out var debut, out _)
+                        || debut > DateTime.Now.TimeOfDay)
+            .ToList();
+
+        // En modification, on garde la plage d'origine même si elle n'est pas dans la liste standard
+        var origine = _reservationOriginale;
+        if (origine is not null && salle?.Id == origine.SalleId && jour == origine.DateReservation.Date
+            && !libres.Contains(origine.PlageHoraire))
+        {
+            libres.Insert(0, origine.PlageHoraire);
+        }
+
+        string plageActuelle = PlageHoraire;
+        PlagesDisponibles.Clear();
+        foreach (var plage in libres)
+        {
+            PlagesDisponibles.Add(plage);
+        }
+
+        if (!string.IsNullOrEmpty(plageActuelle) && !PlagesDisponibles.Contains(plageActuelle))
+        {
+            PlageHoraire = string.Empty;
+        }
+
+        AucunePlageDisponible = salle is not null && PlagesDisponibles.Count == 0;
+    }
+
+    // ---------- Validation et enregistrement ----------
+
+    private async Task ConfirmerAsync()
+    {
+        if (EstOccupe)
+        {
             return;
-
-        int version = ++_versionActualisation;
-
-        try
-        {
-            var reservees = await _baseSalles.ObtenirPlagesReserveesAsync(
-                SalleId, DateReservation, _reservationEnCours?.Id);
-
-            // Une actualisation plus récente a démarré : on ignore ce résultat
-            if (version != _versionActualisation)
-                return;
-
-            var libres = ToutesLesPlages.Where(p => !reservees.Contains(p)).ToList();
-
-            PlagesDisponibles.Clear();
-            foreach (var plage in libres)
-            {
-                PlagesDisponibles.Add(plage);
-            }
-
-            AucunePlageDisponible = libres.Count == 0;
-
-            // Si la plage choisie vient d'être prise, on la désélectionne
-            if (!string.IsNullOrEmpty(PlageHoraire) && !libres.Contains(PlageHoraire))
-            {
-                PlageHoraire = string.Empty;
-            }
         }
-        catch (Exception ex)
-        {
-            MessageErreur = $"Erreur lors du chargement des plages horaires: {ex.Message}";
-        }
-    }
 
-    public RelaisCommandeAsync ConfirmerCommand { get; }
-
-    public ReservationViewModel(BaseSalles baseSalles)
-    {
-        _baseSalles = baseSalles ?? throw new ArgumentNullException(nameof(baseSalles));
-
-        ConfirmerCommand = new RelaisCommandeAsync(
-            executeAsync: _ => ExecuterConfirmerAsync(),
-            canExecute: _ => !string.IsNullOrWhiteSpace(NomUtilisateur)
-        );
-    }
-
-    /// <summary>
-    /// Charge une réservation existante dans le formulaire (mode modification)
-    /// </summary>
-    private async Task ChargerReservationAsync(int id)
-    {
-        try
-        {
-            var reservation = await _baseSalles.ObtenirReservationAsync(id);
-            if (reservation is null)
-            {
-                MessageErreur = "Cette réservation n'existe plus.";
-                return;
-            }
-
-            var salle = await _baseSalles.ObtenirSalleAsync(reservation.SalleId);
-
-            _reservationEnCours = reservation;
-            SalleId = reservation.SalleId;
-            NomSalle = salle?.Nom ?? string.Empty;
-            NomUtilisateur = reservation.NomUtilisateur;
-            DateReservation = reservation.DateReservation;
-            PlageHoraire = reservation.PlageHoraire;
-
-            TitrePage = "Modifier la réservation";
-            TexteBouton = "Enregistrer les modifications";
-
-            // La plage de cette réservation reste choisissable (elle est ignorée dans le calcul)
-            await ActualiserPlagesAsync();
-        }
-        catch (Exception ex)
-        {
-            MessageErreur = $"Erreur lors du chargement de la réservation: {ex.Message}";
-        }
-    }
-
-    private async Task ExecuterConfirmerAsync()
-    {
+        EstOccupe = true;
         MessageErreur = string.Empty;
-
-        if (string.IsNullOrWhiteSpace(NomUtilisateur))
-        {
-            MessageErreur = "Veuillez entrer votre nom.";
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(PlageHoraire))
-        {
-            MessageErreur = "Veuillez sélectionner une plage horaire.";
-            return;
-        }
-
-        if (DateReservation < DateTime.Now.Date)
-        {
-            MessageErreur = "La date de réservation ne peut pas être dans le passé.";
-            return;
-        }
-
         try
         {
-            var enModification = _reservationEnCours is not null;
-
-            // Une nouvelle réservation exige une salle existante et disponible
-            if (!enModification)
+            var erreurs = new List<string>();
+            if (string.IsNullOrWhiteSpace(NomUtilisateur))
             {
-                var salle = await _baseSalles.ObtenirSalleAsync(SalleId);
-
-                if (salle is null)
-                {
-                    MessageErreur = "Cette salle n'existe pas.";
-                    return;
-                }
-
-                if (!salle.EstDisponible)
-                {
-                    MessageErreur = "Cette salle est occupée et ne peut pas être réservée.";
-                    return;
-                }
+                erreurs.Add("• Le nom est obligatoire.");
             }
 
-            // En modification, on ignore la réservation elle-même dans la vérification
-            if (await _baseSalles.PlageDejaReserveeAsync(
-                    SalleId, DateReservation, PlageHoraire, _reservationEnCours?.Id))
+            if (!string.IsNullOrWhiteSpace(Email) && !ModeleCourriel.IsMatch(Email.Trim()))
             {
-                MessageErreur = "Cette plage horaire est déjà réservée pour cette salle.";
+                erreurs.Add("• Le courriel n'est pas valide.");
+            }
+
+            if (SalleSelectionnee is null)
+            {
+                erreurs.Add("• Choisissez une salle.");
+            }
+            else if (!SalleSelectionnee.EstDisponible)
+            {
+                erreurs.Add("• Cette salle est occupée et ne peut pas être réservée.");
+            }
+
+            if (DateReservation is null || DateReservation.Value.Date < DateTime.Today)
+            {
+                erreurs.Add("• La date ne peut pas être dans le passé.");
+            }
+
+            if (string.IsNullOrEmpty(PlageHoraire))
+            {
+                erreurs.Add("• Choisissez une plage horaire.");
+            }
+
+            if (erreurs.Count > 0)
+            {
+                MessageErreur = string.Join(Environment.NewLine, erreurs);
                 return;
             }
 
-            if (_reservationEnCours is not null)
-            {
-                _reservationEnCours.NomUtilisateur = NomUtilisateur;
-                _reservationEnCours.DateReservation = DateReservation;
-                _reservationEnCours.PlageHoraire = PlageHoraire;
+            var salle = SalleSelectionnee!;
+            string plage = PlageHoraire;
+            DateTime premierJour = DateReservation!.Value.Date;
+            var materiel = MaterielChoisi ? MaterielSelectionne : null;
+            int quantite = materiel is null ? 0 : (int)Quantite;
+            int? ignorer = _reservationId > 0 ? _reservationId : null;
+            var jours = Enumerable.Range(0, NbOccurrences).Select(i => premierJour.AddDays(7 * i)).ToList();
 
-                await _baseSalles.ModifierReservationAsync(_reservationEnCours);
-
-                await Application.Current!.MainPage!.DisplayAlert(
-                    "Succès",
-                    $"Réservation modifiée pour {NomSalle} le {DateReservation:dd/MM/yyyy} de {PlageHoraire}.",
-                    "OK");
-            }
-            else
+            // Conflits : salle déjà prise ou matériel insuffisant
+            foreach (var jour in jours)
             {
-                var reservation = new Reservation
+                if (await _base.PlageDejaReserveeAsync(salle.Id, jour, plage, ignorer))
                 {
-                    SalleId = SalleId,
-                    NomUtilisateur = NomUtilisateur,
-                    DateReservation = DateReservation,
-                    PlageHoraire = PlageHoraire
-                };
+                    erreurs.Add($"• {salle.Nom} est déjà réservée le {Formats.Date(jour)} sur cette plage.");
+                }
 
-                await _baseSalles.AjouterReservationAsync(reservation);
-
-                await Application.Current!.MainPage!.DisplayAlert(
-                    "Succès",
-                    $"Réservation confirmée pour {NomSalle} le {DateReservation:dd/MM/yyyy} de {PlageHoraire}.",
-                    "OK");
+                if (materiel is not null)
+                {
+                    int disponible = await _base.QuantiteMaterielDisponibleAsync(materiel, jour, plage, ignorer);
+                    if (disponible < quantite)
+                    {
+                        erreurs.Add($"• {materiel.Nom} : seulement {disponible} disponible(s) le {Formats.Date(jour)}.");
+                    }
+                }
             }
 
-            await Shell.Current.GoToAsync("..");
+            if (erreurs.Count > 0)
+            {
+                MessageErreur = string.Join(Environment.NewLine, erreurs);
+                return;
+            }
+
+            double montant = BaseSalles.CalculerMontant(salle, plage, materiel, quantite);
+
+            if (!EstModeCreation && _reservationOriginale is not null)
+            {
+                // ----- Modification -----
+                var r = _reservationOriginale;
+                r.NomUtilisateur = NomUtilisateur.Trim();
+                r.Email = string.IsNullOrWhiteSpace(Email) ? null : Email.Trim();
+                r.SalleId = salle.Id;
+                r.DateReservation = premierJour;
+                r.PlageHoraire = plage;
+                r.MaterielId = materiel?.Id ?? 0;
+                r.QuantiteMateriel = quantite;
+                r.Montant = montant;
+                await _base.ModifierReservationAsync(r);
+
+                await AlerteAsync("Réservation modifiée", "Les modifications ont été enregistrées.");
+                await Shell.Current.GoToAsync("..");
+                return;
+            }
+
+            // ----- Création (une ou plusieurs occurrences) -----
+            string? serieId = jours.Count > 1 ? Guid.NewGuid().ToString("N") : null;
+            var reservations = jours.Select(jour => new Reservation
+            {
+                SalleId = salle.Id,
+                NomUtilisateur = NomUtilisateur.Trim(),
+                Email = string.IsNullOrWhiteSpace(Email) ? null : Email.Trim(),
+                DateReservation = jour,
+                PlageHoraire = plage,
+                Statut = Statuts.EnAttente,
+                StatutConvention = Conventions.AGenerer,
+                Montant = montant,
+                MaterielId = materiel?.Id ?? 0,
+                QuantiteMateriel = quantite,
+                SerieId = serieId,
+            }).ToList();
+
+            await _base.AjouterReservationsAsync(reservations);
+
+            string resume = reservations.Count > 1
+                ? $"{reservations.Count} réservations (série hebdomadaire) ont été créées."
+                : "La réservation a été créée.";
+            await AlerteAsync("Demande envoyée", $"{resume}\nStatut : en attente d'approbation.");
+            await Shell.Current.GoToAsync("//GestionReservationsPage");
         }
         catch (Exception ex)
         {
-            MessageErreur = $"Erreur lors de l'enregistrement de la réservation: {ex.Message}";
+            MessageErreur = "Erreur lors de l'enregistrement : " + ex.Message;
         }
-    }
-
-    protected override void OnPropertyChanged(string propertyName = "")
-    {
-        base.OnPropertyChanged(propertyName);
-
-        if (propertyName == nameof(NomUtilisateur))
+        finally
         {
-            ConfirmerCommand.RaiseCanExecuteChanged();
+            EstOccupe = false;
         }
     }
 }

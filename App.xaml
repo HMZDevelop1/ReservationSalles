@@ -68,6 +68,67 @@
                 <Setter Property="FontSize" Value="13" />
                 <Setter Property="IsVisible" Value="False" />
             </Style>
+
+            <!-- ===== Styles ajoutés (gestion des réservations, Android responsive) ===== -->
+            <Color x:Key="CouleurPageFond">#F4F6FB</Color>
+            <Color x:Key="CouleurTexteDiscret">#5B6785</Color>
+            <Color x:Key="CouleurBordureDouce">#DDE3EE</Color>
+
+            <Style x:Key="SousTitre" TargetType="Label">
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="TextColor" Value="#5B6785" />
+            </Style>
+
+            <Style x:Key="TitreCarte" TargetType="Label">
+                <Setter Property="FontSize" Value="16" />
+                <Setter Property="FontAttributes" Value="Bold" />
+                <Setter Property="TextColor" Value="#0A0F2C" />
+            </Style>
+
+            <Style x:Key="Libelle" TargetType="Label">
+                <Setter Property="FontSize" Value="14" />
+                <Setter Property="FontAttributes" Value="Bold" />
+                <Setter Property="TextColor" Value="#0A0F2C" />
+                <Setter Property="Margin" Value="0,6,0,0" />
+            </Style>
+
+            <Style x:Key="StatValeur" TargetType="Label">
+                <Setter Property="FontSize" Value="26" />
+                <Setter Property="FontAttributes" Value="Bold" />
+                <Setter Property="TextColor" Value="#0057FF" />
+            </Style>
+
+            <Style x:Key="CarteBlanche" TargetType="Border">
+                <Setter Property="BackgroundColor" Value="White" />
+                <Setter Property="Stroke" Value="#DDE3EE" />
+                <Setter Property="StrokeThickness" Value="1" />
+                <Setter Property="StrokeShape" Value="RoundRectangle 14" />
+                <Setter Property="Padding" Value="14" />
+            </Style>
+
+            <Style x:Key="ChampSaisie" TargetType="Border">
+                <Setter Property="BackgroundColor" Value="White" />
+                <Setter Property="Stroke" Value="#C9D2E3" />
+                <Setter Property="StrokeThickness" Value="1" />
+                <Setter Property="StrokeShape" Value="RoundRectangle 10" />
+                <Setter Property="Padding" Value="10,0" />
+                <Setter Property="MinimumHeightRequest" Value="46" />
+            </Style>
+
+            <!-- Petit bouton arrondi (puce d'action) -->
+            <Style x:Key="Puce" TargetType="Button">
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="FontAttributes" Value="Bold" />
+                <Setter Property="HeightRequest" Value="38" />
+                <Setter Property="MinimumHeightRequest" Value="38" />
+                <Setter Property="MinimumWidthRequest" Value="0" />
+                <Setter Property="Padding" Value="10,0" />
+                <Setter Property="CornerRadius" Value="19" />
+                <Setter Property="BorderWidth" Value="0" />
+                <Setter Property="LineBreakMode" Value="TailTruncation" />
+                <Setter Property="BackgroundColor" Value="#EEF1F7" />
+                <Setter Property="TextColor" Value="#3D4A6B" />
+            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

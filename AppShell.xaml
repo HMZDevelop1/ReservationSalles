@@ -64,7 +64,7 @@
                   Route="ListeSallesPage"
                   ContentTemplate="{DataTemplate pages:ListeSallesPage}" />
 
-    <ShellContent Title="Mes réservations"
-                  Route="MesReservationsPage"
-                  ContentTemplate="{DataTemplate pages:MesReservationsPage}" />
+    <ShellContent Title="Gestion des réservations"
+                  Route="GestionReservationsPage"
+                  ContentTemplate="{DataTemplate pages:GestionReservationsPage}" />
 </Shell>

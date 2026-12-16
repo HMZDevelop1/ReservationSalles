@@ -21,4 +21,11 @@ public partial class ListeSallesPage : ContentPage
             await viewModel.ChargerAsync();
         }
     }
+
+    // Responsive : 1 colonne sur téléphone, 2 ou 3 sur tablette / en paysage / sur ordinateur
+    protected override void OnSizeAllocated(double width, double height)
+    {
+        base.OnSizeAllocated(width, height);
+        Responsive.AjusterColonnes(ListeSalles, width, 360);
+    }
 }
